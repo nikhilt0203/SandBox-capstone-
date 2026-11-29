@@ -40,6 +40,11 @@ enum class Error {
 
 class Engine {
   public:
+	auto create_module(ModuleType type, ModulePosition pos)
+	    -> nst::expected<ModuleView, Error>;
+
+	void delete_module(ModulePosition pos);
+
 	bool connect(ModulePosition src_pos, std::uint8_t output_idx,
 	             ModulePosition dst_pos, std::uint8_t input_idx);
 
@@ -50,54 +55,24 @@ class Engine {
 
 	bool disconnect_first(ModulePosition src_pos, ModulePosition dst_pos);
 
-	bool has_module(ModulePosition pos) { return module_map_.is_occupied(pos); }
+	bool has_module(ModulePosition pos);
 
-	nst::expected<ModuleView, Error> create_module(ModuleType type,
-	                                               ModulePosition pos) {
-		if (module_map_.is_full()) {
-			return Error::CAPACITY_REACHED;
-		}
+	bool connection_exists(ModulePosition src_pos,
+	                       ModulePosition dst_pos) const;
 
-		if (module_map_.is_occupied(pos)) {
-			return Error::LOCATION_OCCUPIED;
-		}
+	bool connection_exists(ModulePosition src_pos, std::uint8_t output_idx,
+	                       ModulePosition dst_pos,
+	                       std::uint8_t input_idx) const;
 
-		if (!create_module_impl(type, pos, ModuleTypes::index_sequence{})) {
-			return Error::MODULE_POOL_EXHAUSTED;
-		}
-		// link to audio graph if module is Patchable, delete module if failure
-		auto &new_module = module_map_[pos];
-		if (new_module.holds<Patchable>() &&
-		    !new_module.get<Patchable>().link(audio_graph_)) {
-			delete_module(pos);
-			return Error::MODULE_AUDIO_FAILED;
-		}
-		return new_module;
-	}
+	bool save_patch(std::string_view name);
 
-	[[nodiscard]] bool connection_exists(ModulePosition src_pos,
-	                                     ModulePosition dst_pos) const;
+	const auto &connections() const { return connections_; }
 
-	[[nodiscard]] bool connection_exists(ModulePosition src_pos,
-	                                     std::uint8_t output_idx,
-	                                     ModulePosition dst_pos,
-	                                     std::uint8_t input_idx) const;
-
-	[[nodiscard]] const auto &connections() const { return connections_; }
-
-	void save_patch(std::string_view name) {}
-
-	void delete_module(ModulePosition pos) {
-		module_map_.remove(pos, module_pools::release);
-	}
-
-	[[nodiscard]] const auto &get_module(ModulePosition pos) const {
+	const auto &get_module(ModulePosition pos) const {
 		return module_map_[pos];
 	}
 
-	[[nodiscard]] auto &get_module(ModulePosition pos) {
-		return module_map_[pos];
-	}
+	auto &get_module(ModulePosition pos) { return module_map_[pos]; }
 
   private:
 	AudioGraph audio_graph_;
@@ -106,13 +81,13 @@ class Engine {
 	nst::inplace_vector<ModuleConnection, limits::max_module_connections>
 	    connections_;
 
-	SerializationBuffer preset_buffer_;
+	// SerializationBuffer preset_buffer_;
 
 	template <class Module, typename... Args>
 	bool create_module(ModulePosition pos, Args &&...args) {
 		if (auto module_ptr =
 		        module_pools::acquire<Module>(std::forward<Args>(args)...)) {
-			module_map_.add(module_ptr, pos);
+			module_map_.insert(module_ptr, pos);
 			return true;
 		}
 		return false;

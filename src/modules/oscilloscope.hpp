@@ -56,12 +56,12 @@ class Oscilloscope : public Patchable, public Displayable, public Animatable {
 	Oscilloscope() : Patchable{1, 1} {}
 
 	bool link(AudioGraph &graph) override {
-		return audio::register_nodes(graph, {&buffer_, buffer_id_});
+		return audio::register_devices(graph, {&buffer_, buffer_id_});
 	}
 
 	AudioPoint patch_point(ModulePort port) const override {
 		assert(port.index == 0);
-		return audio::make_audio_point(buffer_id_);
+		return audio::make_patch_point(buffer_id_);
 	}
 
 	void unlink(AudioGraph &graph) override { graph.remove(buffer_id_); }

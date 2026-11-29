@@ -6,7 +6,6 @@
 #include <nst/inplace_vector.hpp>
 #include <nst/teensy/ILI9341_display.hpp>
 
-#include "assets/sandbox_logo_bitmap.hpp"
 #include "config/config.hpp"
 #include "modules/module_display_info.hpp"
 #include "ui/ui_element.hpp"
@@ -91,21 +90,6 @@ class Bitmap : public ScreenElement {
 
   private:
 	const std::uint16_t *data_;
-};
-
-struct SplashScreen : public ScreenElement {
-	SplashScreen(GFXcanvas16 &frame)
-	    : ScreenElement{frame_width, frame_height, frame} {}
-
-	void draw() const {
-		Bitmap splash{assets::sandbox_logo_bitmap.data(),
-		              frame_width,
-		              frame_height,
-		              0,
-		              0,
-		              frame_};
-		splash.draw();
-	}
 };
 
 class Knob : public ScreenElement {

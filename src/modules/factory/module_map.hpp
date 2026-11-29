@@ -10,9 +10,9 @@
 
 namespace sndbx {
 
-template <typename TypeErasedWrapper, std::size_t N> class ModuleMap {
+template <typename TypeErasedWrapper, std::size_t Capacity> class ModuleMap {
   public:
-	template <class Module> void add(Module *module, ModulePosition pos) {
+	template <class Module> void insert(Module *module, ModulePosition pos) {
 		assert(!is_full());
 		auto &entry = data_[pos.value];
 		assert(!entry.has_value());
@@ -25,7 +25,7 @@ template <typename TypeErasedWrapper, std::size_t N> class ModuleMap {
 	template <typename ReleaseFunc>
 	void remove(ModulePosition pos, ReleaseFunc &&func) {
 		auto &entry = get(pos);
-		func(entry->type, entry->ptr);
+		std::forward<ReleaseFunc>(func)(entry->type, entry->ptr);
 		entry.reset();
 		--size_;
 	}
@@ -50,11 +50,26 @@ template <typename TypeErasedWrapper, std::size_t N> class ModuleMap {
 	}
 
 	[[nodiscard]] const auto size() const { return size_; }
-
-	[[nodiscard]] bool is_full() const { return size_ == N; }
+	[[nodiscard]] bool is_full() const { return size_ == Capacity; }
 
 	const auto &data() const { return data_; }
 	auto &data() { return data_; }
+
+	template <typename Func> void for_each(Func &&f) const {
+		for (const auto &e : data_) {
+			if (e) {
+				std::forward<Func>(f)(e->module);
+			}
+		}
+	}
+
+	template <typename Func> void for_each(Func &&f) {
+		for (auto &e : data_) {
+			if (e) {
+				std::forward<Func>(f)(e->module);
+			}
+		}
+	}
 
   private:
 	auto &get(ModulePosition pos) {
@@ -74,7 +89,7 @@ template <typename TypeErasedWrapper, std::size_t N> class ModuleMap {
 		ModuleType type;
 		void *ptr;
 	};
-	std::array<std::optional<Entry>, N> data_{};
+	std::array<std::optional<Entry>, Capacity> data_{};
 	std::size_t size_;
 };
 

@@ -98,7 +98,7 @@ template <std::uint8_t I2CAddress, typename EventContainer> class Trellis {
 		instance_ = this;
 	}
 
-	void update() { trellis_.read(); }
+	void poll() { trellis_.read(); }
 
 	[[nodiscard]] const auto &neotrellis() const { return trellis_; }
 	[[nodiscard]] auto &neotrellis() { return trellis_; }
@@ -145,7 +145,7 @@ template <auto &I2CAddresses, typename EventContainer> class MultiTrellis {
 		instance_ = this;
 	}
 
-	void update() { multitrellis_.read(); }
+	void poll() { multitrellis_.read(); }
 
 	[[nodiscard]] const auto &multitrellis() const { return multitrellis_; }
 	[[nodiscard]] auto &multitrellis() { return multitrellis_; }

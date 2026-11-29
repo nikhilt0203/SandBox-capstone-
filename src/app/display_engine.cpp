@@ -137,14 +137,14 @@ void DisplayEngine::display_module(const Engine &engine, ModulePosition pos) {
 	const auto [input_colors, output_colors] =
 	    connected_module_colors(engine, pos);
 
-	ui::ModuleDisplay module_page{module.display_text(),
-	                              info.ctrl_names,
-	                              info.in_names,
-	                              info.out_names,
-	                              ctrl_vals,
-	                              input_colors,
-	                              output_colors,
-	                              screen_.current_frame()};
+	const auto module_page = ui::ModuleDisplay{module.display_text(),
+	                                           info.ctrl_names,
+	                                           info.in_names,
+	                                           info.out_names,
+	                                           ctrl_vals,
+	                                           input_colors,
+	                                           output_colors,
+	                                           screen_.current_frame()};
 	screen_.clear();
 	module_page.draw();
 }

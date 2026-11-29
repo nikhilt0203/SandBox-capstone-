@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <tuple>
 
+#include "io/sd_card.hpp"
+#include "io/serializable.hpp"
 #include "modules/patchable.hpp"
 
 namespace sndbx {
@@ -64,6 +66,37 @@ bool disconnect(const Patchable &src, std::uint8_t output_idx,
 	return graph.disconnect(out_id, out_port, in_id, in_port);
 }
 } // namespace audio
+
+bool Engine::has_module(ModulePosition pos) {
+	return module_map_.is_occupied(pos);
+}
+
+auto Engine::create_module(ModuleType type, ModulePosition pos)
+    -> nst::expected<ModuleView, Error> {
+	if (module_map_.is_full()) {
+		return Error::CAPACITY_REACHED;
+	}
+
+	if (module_map_.is_occupied(pos)) {
+		return Error::LOCATION_OCCUPIED;
+	}
+
+	if (!create_module_impl(type, pos, ModuleTypes::index_sequence{})) {
+		return Error::MODULE_POOL_EXHAUSTED;
+	}
+	// link to audio graph if module is Patchable, delete module if failure
+	auto &new_module = module_map_[pos];
+	if (new_module.holds<Patchable>() &&
+	    !new_module.get<Patchable>().link(audio_graph_)) {
+		delete_module(pos);
+		return Error::MODULE_AUDIO_FAILED;
+	}
+	return new_module;
+}
+
+void Engine::delete_module(ModulePosition pos) {
+	module_map_.remove(pos, module_pools::release);
+}
 
 bool Engine::connect(ModulePosition src_pos, std::uint8_t output_idx,
                      ModulePosition dst_pos, std::uint8_t input_idx) {
@@ -174,6 +207,41 @@ bool Engine::connection_exists(ModulePosition src_pos, std::uint8_t output_idx,
 		}
 	}
 	return false;
+}
+
+
+bool Engine::save_patch(std::string_view name) {
+	auto patch_file = SD.open(name.data(), FILE_WRITE);
+	if (!patch_file) {
+		return false;
+	}
+
+	SerializationBuffer buffer{};
+
+	patch_file.println("modules:");
+	for (std::size_t i{}; i < limits::grid_size; ++i) {
+		const auto pos = ModulePosition{i};
+		if (!module_map_.is_occupied(pos)) {
+			continue;
+		}
+
+		nst::invoke_if<Serializable>(
+		    module_map_[pos],
+		    [&buffer](const auto &module) { module.serialize(buffer); });
+		patch_file.print('\n');
+	}
+
+	patch_file.println("connections:");
+
+	for (const auto &c : connections_) {
+		buffer.write((std::byte)c.src_pos.value);
+		buffer.write((std::byte)c.dst_pos.value);
+		buffer.write((std::byte)c.input_idx);
+		buffer.write((std::byte)c.output_idx);
+	}
+
+	patch_file.write(buffer.data(), buffer.size());
+	return true;
 }
 
 } // namespace sndbx

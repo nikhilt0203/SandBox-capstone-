@@ -32,7 +32,7 @@ class Button {
 		pin_.pin_mode(INPUT_PULLUP);
 	}
 
-	template <class EventQueue> void update(EventQueue &queue) {
+	template <class EventQueue> void poll(EventQueue &queue) {
 		static_assert(
 		    detail::can_hold_button_events_v<EventQueue>,
 		    "Container must store ButtonEvent or another convertible type.");

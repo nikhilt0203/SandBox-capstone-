@@ -16,12 +16,13 @@
 
 namespace sndbx {
 using Screen = nst::teensy::TFT;
+
 using LEDGrid =
     nst::teensy::TrellisLEDDisplay<Adafruit_MultiTrellis, limits::grid_rows,
                                    limits::grid_cols>;
 } // namespace sndbx
 
-namespace sndbx::display {
+namespace sndbx::ui {
 
 template <typename Element, typename Display, typename... Args>
 void draw(Display &d, Args &&...args) {
@@ -45,7 +46,7 @@ inline void print(Screen &s, ColoredText text, std::uint32_t size = 4,
 	frame.print(text.text.data());
 }
 
-} // namespace sndbx::display
+} // namespace sndbx::ui
 
 namespace sndbx {
 
@@ -89,6 +90,7 @@ class DisplayEngine {
 	struct DisplayEntry {
 		std::array<std::uint8_t, limits::max_module_ctrls> ctrl_vals{};
 		const Displayable &module;
+
 		DisplayEntry(const Displayable &m) : module{m} {}
 	};
 

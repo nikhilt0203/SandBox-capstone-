@@ -29,7 +29,7 @@ class RotaryEncoder {
 	RotaryEncoder(nst::pin pin1, nst::pin pin2, std::uint8_t encoder_num)
 	    : encoder_{pin1.num, pin2.num}, encoder_num_{encoder_num} {}
 
-	template <class EventQueue> void update(EventQueue &queue) {
+	template <class EventQueue> void poll(EventQueue &queue) {
 		static_assert(detail::can_hold_encoder_events_v<EventQueue>,
 		              "Container must hold EncoderTurnEvent or another "
 		              "convertible type.");

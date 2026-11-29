@@ -8,6 +8,7 @@
 
 #include "config/pinouts.hpp"
 #include "io/sd_card.hpp"
+#include "sandbox_logo_bitmap.hpp"
 #include "timer.hpp"
 
 namespace sndbx {
@@ -35,13 +36,13 @@ static DisplayEngine display_engine{keypad.multitrellis()};
 //******************************************************************************
 
 // Push any input events into the queue
-void update_inputs() {
-	keypad.update();
+void update_input_devices() {
+	keypad.poll();
 	for (auto &knob : knobs) {
-		knob.update(event_queue);
+		knob.poll(event_queue);
 	}
 	for (auto &button : buttons) {
-		button.update(event_queue);
+		button.poll(event_queue);
 	}
 }
 
@@ -58,16 +59,22 @@ void process_events() {
 // App startup
 void app::init() {
 	Serial.begin(115200);
+
 	if (!sd_card::init()) {
 		Serial.println("SD card failed.");
 	}
+
 	audio::allocate_blocks();
 	audio::enable_audio_shield(0.5);
+
+	ui::clear_and_draw<ui::Bitmap>(
+	    display_engine.screen(), logo_bitmap, limits::screen_width_px,
+	    limits::screen_height_px, std::uint16_t{}, std::uint16_t{});
 }
 
 // Main loop
 void app::loop() {
-	update_inputs();
+	update_input_devices();
 	process_events();
 	application.update();
 }
@@ -113,7 +120,7 @@ void print_error_msg(Error e) {
 	}();
 
 	if (!msg.empty()) {
-		display::clear_and_draw<ui::ErrorDisplay>(display_engine.screen(), msg);
+		ui::clear_and_draw<ui::ErrorDisplay>(display_engine.screen(), msg);
 	}
 }
 

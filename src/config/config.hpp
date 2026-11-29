@@ -1,6 +1,8 @@
 #ifndef SANDBOX_CONFIG_HPP_
 #define SANDBOX_CONFIG_HPP_
 
+#include <cstdint>
+
 namespace sndbx::limits {
 
 inline constexpr auto max_audio_graph_nodes = 128U;
@@ -21,8 +23,8 @@ inline constexpr auto max_module_name_len = 13U;
 inline constexpr auto max_module_desc_len = 72U;
 
 inline constexpr auto max_input_evts = 32U;
-inline constexpr auto screen_width_px = 320U;
-inline constexpr auto screen_height_px = 240U;
+inline constexpr auto screen_width_px = std::uint16_t{320};
+inline constexpr auto screen_height_px = std::uint16_t{240};
 
 inline constexpr auto serialization_buffer_max = 256U;
 
