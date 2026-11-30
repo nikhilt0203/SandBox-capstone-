@@ -92,7 +92,7 @@ struct ColorRGB {
 		return *this;
 	}
 
-	constexpr Color565 operator*(float f) const noexcept {
+	constexpr ColorRGB operator*(float f) const noexcept {
 		return {static_cast<std::uint8_t>(r * f),
 		        static_cast<std::uint8_t>(g * f),
 		        static_cast<std::uint8_t>(b * f)};
@@ -137,6 +137,16 @@ struct ColorRGB {
 	return Color565{static_cast<std::uint8_t>(c1.r * (1 - ratio) + c2.r),
 	                static_cast<std::uint8_t>(c1.g * (1 - ratio) + c2.g),
 	                static_cast<std::uint8_t>(c1.r * (1 - ratio) + c2.b)};
+}
+
+[[nodiscard]] constexpr ColorRGB brightness(ColorRGB c1,
+                                            float percent) noexcept {
+	return blend(c1, 0xFFFFF, percent);
+}
+
+[[nodiscard]] constexpr Color565 brightness(Color565 c1,
+                                            float percent) noexcept {
+	return blend(c1, 0xFFFF, percent);
 }
 
 constexpr Color565::operator ColorRGB() const noexcept {

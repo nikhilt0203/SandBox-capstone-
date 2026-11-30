@@ -55,7 +55,7 @@ class Oscillator : public Patchable, public Controllable, public Displayable {
 	    ModuleControl{curves::linear<float, fm_coeff>, &Self::update_fm_depth};
 
 	constexpr static auto waveform_ctrl =
-	    ModuleControl{curves::linear<std::size_t>, &Self::update_waveform};
+	    ModuleControl{curves::linear<int>, &Self::update_waveform};
 
 	AudioSynthWaveformModulated synth_;
 	nst::teensy::AudioID synth_id_;
@@ -63,7 +63,7 @@ class Oscillator : public Patchable, public Controllable, public Displayable {
 	ModuleParameter<float> frequency_{0.01f, 18000.0f, 440.0f};
 	ModuleParameter<int> fine_tune_offset_{-50, 50, 0};
 	ModuleParameter<float> fm_depth_{0.0f, 12.0f, 8.25f};
-	ModuleParameter<std::size_t, WrapAtBounds> waveform_idx_{0, 6, 0};
+	ModuleParameter<int, WrapAtBounds> waveform_idx_{0, 6, 0};
 };
 
 } // namespace sndbx

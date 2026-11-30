@@ -8,7 +8,6 @@
 #include <nst/teensy/ILI9341_display.hpp>
 #include <nst/teensy/trellis_led_display.hpp>
 
-#include "config/pinouts.hpp"
 #include "engine.hpp"
 #include "modules/displayable.hpp"
 #include "modules/factory/module_position.hpp"
@@ -95,7 +94,7 @@ class DisplayEngine {
 	};
 
 	std::array<std::optional<DisplayEntry>, limits::grid_size> display_grid_{};
-	Screen screen_{pinouts::tft_cs, pinouts::tft_dc};
+	Screen screen_;
 	LEDGrid led_grid_;
 };
 

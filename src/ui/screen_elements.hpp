@@ -388,15 +388,13 @@ template <std::size_t N> class OscilloscopeFrame : public ScreenElement {
 		title.center_x();
 		title.draw();
 
-		uint16_t color;
-		int prev_x = 0;
-		int prev_y = 0;
+		int prev_x{};
+		int prev_y{};
 
 		for (std::size_t i{}; i < buffer_.size(); i += downsample) {
 			const auto sample = buffer_[i];
 			const auto percent_drawn =
 			    static_cast<float>(i) / (buffer_.size() - 1);
-
 			const auto x = (window_x + 1) +
 			               static_cast<int>(percent_drawn * (window_width - 1));
 			const auto y = (window_height / 2) -
@@ -413,8 +411,9 @@ template <std::size_t N> class OscilloscopeFrame : public ScreenElement {
 				continue;
 			}
 
-			color = (sample <= -1.0f || sample >= 1.0f) ? clipping_color
-			                                            : safe_color;
+			const auto color = (sample <= -1.0f || sample >= 1.0f)
+			                       ? clipping_color
+			                       : safe_color;
 
 			frame_.drawLine(prev_x, prev_y, x, y, color);
 			prev_x = x;
@@ -442,25 +441,6 @@ template <std::size_t N> class OscilloscopeFrame : public ScreenElement {
 };
 
 class KeyboardElement : public ScreenElement {
-	constexpr static auto key_width = 26;
-	constexpr static auto key_radius = 6;
-	constexpr static auto key_spacing = 7;
-
-  public:
-	constexpr static auto text_x_offset = -15;
-	constexpr static auto text_y_offset = 1;
-	constexpr static auto text_size = 2U;
-
-	constexpr static auto num_keys = 40U;
-	constexpr static auto num_rows = num_keys / 7;
-
-	inline static constexpr auto key_labels FLASHMEM =
-	    std::array<std::string_view, num_keys>{
-	        "a", "b", "c", "d", "e", "f", "g", "h",   "i", "j",
-	        "k", "l", "m", "n", "o", "p", "q", "r",   "s", "t",
-	        "u", "v", "w", "x", "y", "z", "0", "1",   "2", "3",
-	        "4", "5", "6", "7", "8", "9", "-", "del", ">", "X"};
-
   public:
 	KeyboardElement(std::string_view current_text, GFXcanvas16 &frame)
 	    : ScreenElement{0, 60, 0, 0, frame},
@@ -477,26 +457,33 @@ class KeyboardElement : public ScreenElement {
 	}
 
 	void draw() const {
+		constexpr static auto digits_start = 26U;
+		constexpr static auto backspace_idx = 37U;
+		constexpr static auto enter_idx = 38U;
+		constexpr static auto escape_idx = 39U;
+
 		frame_.fillScreen(0);
 		cur_text_.draw();
 
-		for (std::size_t key_idx{}; key_idx < num_keys; key_idx++) {
+		for (std::size_t key_idx{}; key_idx < num_keys; ++key_idx) {
 			std::uint16_t key_x =
 			    x_ + (key_idx % 8) * (key_width + key_spacing);
 			std::uint16_t key_y =
 			    y_ + (key_idx / 8) * (key_width + key_spacing);
 
-			auto color = (key_idx % 2 == 0) ? ILI9341_DARKCYAN : ILI9341_CYAN;
-
-			if (key_idx >= digits_start && key_idx < backspace_idx) {
-				color = ILI9341_LIGHTGREY;
-			} else if (key_idx == backspace_idx) {
-				color = ILI9341_DARKGREY;
-			} else if (key_idx == enter_idx) {
-				color = ILI9341_GREEN;
-			} else if (key_idx == escape_idx) {
-				color = ILI9341_RED;
-			}
+			const auto color = [key_idx]() -> std::uint16_t {
+				if (key_idx >= digits_start && key_idx < backspace_idx) {
+					return ILI9341_LIGHTGREY;
+				} else if (key_idx == backspace_idx) {
+					return ILI9341_DARKGREY;
+				} else if (key_idx == enter_idx) {
+					return ILI9341_GREEN;
+				} else if (key_idx == escape_idx) {
+					return ILI9341_RED;
+				} else {
+					return (key_idx % 2 == 0) ? ILI9341_DARKCYAN : ILI9341_CYAN;
+				}
+			}();
 
 			frame_.fillRoundRect(key_x, key_y, key_width, key_width, key_radius,
 			                     color);
@@ -509,12 +496,30 @@ class KeyboardElement : public ScreenElement {
 		}
 	}
 
-  public:
-	constexpr static auto digits_start = 26U;
-	constexpr static auto backspace_idx = 37U;
-	constexpr static auto enter_idx = 38U;
-	constexpr static auto escape_idx = 39U;
+	constexpr static auto key_label(std::size_t index) {
+		return key_labels[index];
+	}
+
+  private:
 	Text cur_text_;
+
+	constexpr static auto key_width = 26;
+	constexpr static auto key_radius = 6;
+	constexpr static auto key_spacing = 7;
+
+	constexpr static auto text_x_offset = -15;
+	constexpr static auto text_y_offset = 1;
+	constexpr static auto text_size = 2U;
+
+	constexpr static auto num_keys = 40U;
+	constexpr static auto num_rows = num_keys / 7;
+
+	inline constexpr static auto key_labels FLASHMEM =
+	    std::array<std::string_view, num_keys>{
+	        "a", "b", "c", "d", "e", "f", "g", "h",   "i", "j",
+	        "k", "l", "m", "n", "o", "p", "q", "r",   "s", "t",
+	        "u", "v", "w", "x", "y", "z", "0", "1",   "2", "3",
+	        "4", "5", "6", "7", "8", "9", "-", "del", ">", "X"};
 };
 
 } // namespace ui

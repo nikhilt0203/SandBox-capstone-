@@ -1,9 +1,9 @@
 #include <Arduino.h>
 
-#include <nst/hardware/ILI9341_display.hpp>
+#include <nst/teensy/ILI9341_display.hpp>
 
 // Initialize TFT with CS and DC pin
-nst::teensy::TFT screen{nst::Pin{14}, nst::Pin{15}};
+nst::teensy::TFT screen{nst::pin{14}, nst::pin{15}};
 
 unsigned long last_render_time = 0;
 bool swap_text = false;

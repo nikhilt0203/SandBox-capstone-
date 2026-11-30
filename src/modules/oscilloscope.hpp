@@ -71,7 +71,7 @@ class Oscilloscope : public Patchable, public Displayable, public Animatable {
 	}
 
 	void draw(GFXcanvas16 &frame) const override {
-		ui::OscilloscopeFrame d{buffer_.flush(), frame};
+		ui::OscilloscopeFrame{buffer_.flush(), frame}.draw();
 	}
 
   private:

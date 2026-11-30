@@ -50,7 +50,7 @@ class RotaryEncoder {
 	}
 
 	[[nodiscard]] auto read() const { return encoder_.read(); }
-	[[nodiscard]] std::size_t encoder_num() const { return encoder_num_; }
+	[[nodiscard]] auto encoder_num() const { return encoder_num_; }
 
   private:
 	mutable Encoder encoder_;

@@ -42,7 +42,7 @@ constexpr bool can_hold_key_events_v =
 template <typename EventContainer>
 inline void push_event(EventContainer &events, ::keyEvent e,
                        std::uint8_t board_num) {
-	const auto &[edge, key_num] = e.bit;
+	const auto [edge, key_num] = e.bit;
 	const auto state = (edge == SEESAW_KEYPAD_EDGE_RISING)
 	                       ? TrellisEvent::State::PRESSED
 	                       : TrellisEvent::State::RELEASED;
@@ -135,8 +135,7 @@ template <auto &I2CAddresses, typename EventContainer> class MultiTrellis {
 	/// the same queue
 	MultiTrellis(EventContainer &events, std::uint8_t board_num = 0)
 	    : events_{events}, board_num_{board_num} {
-		if (!detail::activate_trellis(multitrellis_, key_callback,
-		                              num_trelli * 16)) {
+		if (!detail::activate_trellis(multitrellis_, key_callback, num_keys)) {
 			Serial.println("Error: failed to start trellis");
 			return;
 		}
@@ -151,6 +150,7 @@ template <auto &I2CAddresses, typename EventContainer> class MultiTrellis {
 	[[nodiscard]] auto &multitrellis() { return multitrellis_; }
 
 	static constexpr auto num_trelli = std::size(I2CAddresses);
+	static constexpr auto num_keys = num_trelli * 16;
 
   private:
 	static inline MultiTrellis *instance_{};
@@ -168,7 +168,8 @@ template <auto &I2CAddresses, typename EventContainer> class MultiTrellis {
 	TrellisArray trelli_{
 	    make_trellis_array(std::make_index_sequence<num_trelli>{})};
 
-	Adafruit_MultiTrellis multitrellis_{trelli_.data(), 1, num_trelli};
+	Adafruit_MultiTrellis multitrellis_{trelli_.data(), num_trelli / 2,
+	                                    num_trelli / 2};
 	EventContainer &events_;
 	std::uint8_t board_num_;
 };

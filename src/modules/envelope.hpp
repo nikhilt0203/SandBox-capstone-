@@ -37,7 +37,6 @@ class Envelope : public Patchable,
 
 	const ModuleDisplayInfo &display_info() const override;
 
-	ColoredText display_text() const override;
 	nst::teensy::ColorRGB led_color() const override;
 
 	void on_rising_edge() override;
@@ -55,6 +54,11 @@ class Envelope : public Patchable,
 	AudioTriggerInput<Self> trig_{*this};
 	nst::teensy::AudioID env_id_;
 	nst::teensy::AudioID trig_id_;
+
+	constexpr static auto default_color = module_info<Self>.name.color;
+	constexpr static auto pressed_color = default_color * 0.3f;
+
+	nst::teensy::ColorRGB led_color_{default_color};
 
 	using Parameter = ModuleParameter<float>;
 

@@ -15,11 +15,28 @@ class TFT {
 	static constexpr std::size_t width = 320;
 	static constexpr std::size_t height = 240;
 
-	TFT(nst::pin cs_pin, nst::pin dc_pin) : tft_(cs_pin.num, dc_pin.num) {
+	TFT(nst::pin cs_pin, nst::pin dc_pin)
+	    : tft_(cs_pin.num, dc_pin.num), buffer1_{width, height},
+	      buffer2_{width, height}, double_buffer_{&buffer1_, &buffer2_} {
+		static unsigned count = 0;
+		Serial.printf("TFT constructor #%u\n", ++count);
+
+		Serial.printf("buffer1: %p\n", buffer1_.getBuffer());
+		Serial.printf("buffer2: %p\n", buffer2_.getBuffer());
+
 		tft_.begin();
 		tft_.setRotation(3);
 		tft_.fillScreen(0);
+
+		if (!buffer1_.getBuffer() || !buffer2_.getBuffer()) {
+			Serial.println("buffer allocation failed");
+		}
 	}
+
+	TFT(const TFT &) = delete;
+	TFT &operator=(const TFT &) = delete;
+	TFT(TFT &&) = delete;
+	TFT &operator=(TFT &&) = delete;
 
 	void render_frame() {
 		auto &prev_buffer = *double_buffer_[1];
@@ -70,9 +87,9 @@ class TFT {
 
   private:
 	Adafruit_ILI9341 tft_;
-	GFXcanvas16 buffer1_{width, height};
-	GFXcanvas16 buffer2_{width, height};
-	std::array<GFXcanvas16 *, 2> double_buffer_{&buffer1_, &buffer2_};
+	GFXcanvas16 buffer1_;
+	GFXcanvas16 buffer2_;
+	std::array<GFXcanvas16 *, 2> double_buffer_;
 };
 
 } // namespace nst::teensy

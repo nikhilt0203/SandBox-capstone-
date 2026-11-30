@@ -48,20 +48,18 @@ const ModuleDisplayInfo &Envelope::display_info() const {
 	return module_info<Envelope>;
 }
 
-ColoredText Envelope::display_text() const { return {"envelope", 0xFFFF00}; }
-
-nst::teensy::ColorRGB Envelope::led_color() const { return 0xFFFF00; }
+nst::teensy::ColorRGB Envelope::led_color() const { return led_color_; }
 
 void Envelope::trigger(AudioEdge e) {
 	switch (e) {
 	case AudioEdge::RISING_EDGE:
-		Serial.println("pressed!");
 		env_.noteOn();
-		return;
+        led_color_ = pressed_color;
+		break;
 	case AudioEdge::FALLING_EDGE:
-		Serial.println("released!");
 		env_.noteOff();
-		return;
+		led_color_ = default_color;
+		break;
 	}
 }
 

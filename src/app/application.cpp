@@ -69,7 +69,7 @@ void app::init() {
 
 	ui::clear_and_draw<ui::Bitmap>(
 	    display_engine.screen(), logo_bitmap, limits::screen_width_px,
-	    limits::screen_height_px, std::uint16_t{}, std::uint16_t{});
+	    limits::screen_height_px, std::uint16_t{0}, std::uint16_t{0});
 }
 
 // Main loop
@@ -91,9 +91,21 @@ void populate_ctrl_vals(Controllable &c, ModulePosition pos) {
 
 } // namespace
 
+void draw_module_bank(std::size_t window_start) {
+	for (std::size_t i{}; i < limits::grid_cols; ++i) {
+		const auto bank_idx = (window_start + i) % module_bank.size();
+		display_engine.led_grid().draw_pixel(config::bank_start_idx + i,
+		                                     module_bank[bank_idx].name.color);
+	}
+}
+
 void App::update() {
 	display_engine.draw_modules();
-	display_engine.display_module(engine, selection_->pos);
+
+	if (selection_) {
+		display_engine.display_module(engine, selection_->pos);
+	}
+	draw_module_bank(bank_window_);
 	display_engine.render_frame();
 }
 
@@ -110,7 +122,7 @@ void print_error_msg(Error e) {
 		case Error::MODULE_AUDIO_FAILED:
 			return "Not enough audio memory remaining.";
 		case Error::MODULE_POOL_EXHAUSTED:
-			return "No more modules may be added.";
+			return "Max for this module type reached.";
 		case Error::LOCATION_OCCUPIED:
 			break;
 		case Error::NONE:
@@ -146,6 +158,10 @@ bool is_create_action(std::uint16_t key_num_first,
                       std::uint16_t key_num_second) {
 	return key_num_first >= config::bank_start_idx &&
 	       key_num_second < config::bank_start_idx;
+}
+
+bool connect(ModulePosition src, ModulePosition dst) {
+	return engine.connect(src, 0, dst, 0);
 }
 
 void App::delete_module(ModulePosition pos) {
@@ -213,20 +229,29 @@ void App::handle_keypad_press(KeypadEvent evt) {
 			select_module(pos);
 			nst::invoke_if<Pressable>(selection_->module, press);
 			break;
+		} else {
+			selection_.reset();
+			break;
 		}
 	}
 	case State::EDIT: {
+		// if press is in bank, start create action and return
 		if (is_in_module_bank(pos)) {
 			start(create_module_action, evt.time);
 			create_module_action.bank_pos = pos;
 			break;
 		}
 
+		// if module is pressed, could be either press, delete, or patch.
 		if (module_at_pos) {
 			select_module(pos);
 			nst::invoke_if<Pressable>(selection_->module, press);
 			start(delete_module_action, evt.time);
 			start(patch_modules_action, evt.time);
+		} else {
+			// can't be these actions
+			reset(patch_modules_action);
+			reset(delete_module_action);
 		}
 
 		if (create_module_action.is_started && is_in_module_grid(pos)) {
@@ -241,22 +266,26 @@ void App::handle_keypad_press(KeypadEvent evt) {
 					    display_engine.add_module(d, pos);
 					    display_engine.display_module(engine, pos);
 				    });
+			} else {
+				selection_.reset();
 			}
 			reset(create_module_action);
 			reset(patch_modules_action);
+			reset(delete_module_action);
 			break;
 		}
-		if (module_at_pos && patch_modules_action.is_started &&
-		    !patch_modules_action.timeout(evt.time)) {
-			const auto first_pos = patch_modules_action.src_pos;
+		// if (module_at_pos && patch_modules_action.is_started) {
+		// 	if (!patch_modules_action.timeout(evt.time)) {
+		// 		const auto first_pos = patch_modules_action.src_pos;
 
-			if (first_pos != pos) {
-				engine.connection_exists(first_pos, pos)
-				    ? engine.disconnect(first_pos, 0, pos, 0)
-				    : engine.connect(first_pos, 0, pos, 0);
-			}
-			reset(patch_modules_action);
-		}
+		// 		if (first_pos != pos) {
+		// 			engine.connection_exists(first_pos, pos)
+		// 			    ? engine.disconnect(first_pos, 0, pos, 0)
+		// 			    : engine.connect(first_pos, 0, pos, 0);
+		// 		}
+		// 	}
+		// 	reset(patch_modules_action);
+		// }
 	}
 	};
 }
@@ -264,20 +293,23 @@ void App::handle_keypad_press(KeypadEvent evt) {
 void App::handle_keypad_release(KeypadEvent evt) {
 	const auto pos = ModulePosition{evt.data.key_num};
 
-	if (delete_module_action.is_started &&
-	    !delete_module_action.timeout(evt.time)) {
-		delete_module(pos);
-		reset(delete_module_action);
-		return;
+	if (selection_) {
+		nst::invoke_if<Pressable>(selection_->module,
+		                          [](auto &m) { m.on_falling_edge(); });
 	}
 
-	if (engine.has_module(pos)) {
-		nst::invoke_if<Pressable>(engine.get_module(pos),
-		                          [](auto &m) { m.on_falling_edge(); });
+	if (delete_module_action.is_started) {
+		if (!delete_module_action.timeout(evt.time) &&
+		    delete_module_action.pos == pos) {
+			delete_module(pos);
+		}
+		reset(delete_module_action);
+		return;
 	}
 }
 
 void App::operator()(KeypadEvent evt) {
+	Serial.println(evt.data.key_num);
 	switch (evt.data.state) {
 	case KeypadEvent::State::PRESSED: {
 		handle_keypad_press(evt);

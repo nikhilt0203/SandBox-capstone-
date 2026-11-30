@@ -1,6 +1,7 @@
 #include "display_engine.hpp"
 
 #include "Fonts/FreeSansBoldOblique9pt7b.h"
+#include "config/pinouts.hpp"
 
 namespace sndbx {
 
@@ -43,7 +44,8 @@ void init_canvas(GFXcanvas16 &c) { c.setFont(&FreeSansBoldOblique9pt7b); }
 
 } // namespace
 
-DisplayEngine::DisplayEngine(Adafruit_MultiTrellis &t) : led_grid_{t} {
+DisplayEngine::DisplayEngine(Adafruit_MultiTrellis &t)
+    : screen_{pinouts::tft_cs, pinouts::tft_dc}, led_grid_{t} {
 	screen_.modify_canvas(init_canvas);
 }
 

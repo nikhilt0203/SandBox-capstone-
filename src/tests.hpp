@@ -85,7 +85,7 @@ void audio_out_test() {
 	// AudioOut out;
 
 	osc.link(graph);
-    out.link(graph);
+	out.link(graph);
 	const auto osc_out = osc.patch_point(ModulePort{PortType::OUT});
 	const auto out_l = out.patch_point(ModulePort{PortType::IN});
 

@@ -13,6 +13,8 @@
 
 namespace nst::teensy {
 
+// be careful of having too bright a frame, can suck too much power and cause
+// crashes
 template <class Trellis, std::size_t Rows, std::size_t Cols>
 class TrellisLEDDisplay {
 	static_assert(std::is_same_v<Adafruit_MultiTrellis, Trellis> ||
@@ -46,26 +48,23 @@ class TrellisLEDDisplay {
 		const auto &current_frame = *framebuffers_[0];
 
 		for (std::size_t px{}; px < Frame::width * Frame::height; ++px) {
-			const auto current_color = current_frame.at(px);
-			if (current_color == previous_frame.at(px)) {
+			const auto current_color = current_frame[px];
+			if (current_color == previous_frame[px]) {
 				continue;
 			}
 
 			trellis_.setPixelColor(px, current_color.hex());
-
-			previous_frame.at(px) = current_color;
+			previous_frame[px] = current_color;
 		}
 
 		trellis_.show();
-		swap_frames();
-	}
 
-  private:
-	void swap_frames() {
 		auto *tmp = framebuffers_[0];
 		framebuffers_[0] = framebuffers_[1];
 		framebuffers_[1] = tmp;
 	}
+
+	constexpr static auto num_leds = Rows * Cols;
 
   private:
 	Trellis &trellis_;
