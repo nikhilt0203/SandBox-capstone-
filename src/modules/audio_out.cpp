@@ -11,7 +11,7 @@ bool AudioOut::link(AudioGraph &graph) {
 	return audio::register_devices(graph, {{&amp_, amp_id_},
 	                                       {&usb_out_, usb_id_},
 	                                       {&i2s_out_, i2s_id_}}) &&
-	       stereo_connect(amp_id_, i2s_id_) && stereo_connect(amp_id_, usb_id_);
+	       stereo_connect(amp_id_, usb_id_) && stereo_connect(amp_id_, i2s_id_);
 }
 
 AudioPoint AudioOut::patch_point(ModulePort port) const {

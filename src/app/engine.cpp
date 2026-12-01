@@ -96,10 +96,22 @@ auto Engine::create_module(ModuleType type, ModulePosition pos)
 
 void Engine::delete_module(ModulePosition pos) {
 	module_map_.remove(pos, module_pools::release);
+	// remove all associated connections
+	connections_.erase(std::remove_if(connections_.begin(), connections_.end(),
+	                                  [pos](const auto &c) {
+		                                  return c.src_pos == pos ||
+		                                         c.dst_pos == pos;
+	                                  }),
+	                   connections_.end());
 }
 
 bool Engine::connect(ModulePosition src_pos, std::uint8_t output_idx,
                      ModulePosition dst_pos, std::uint8_t input_idx) {
+	Serial.printf("connecting %d output %d to %d input %d\n", src_pos.value,
+	              output_idx, dst_pos.value, input_idx);
+	assert(module_map_.is_occupied(src_pos) &&
+	       module_map_.is_occupied(dst_pos));
+           
 	if (src_pos == dst_pos) {
 		return false;
 	}
@@ -154,6 +166,16 @@ static std::array<bool, limits::max_out_ports> avail_outs;
 bool Engine::connect_first(ModulePosition src_pos, ModulePosition dst_pos) {
 	assert(module_map_.is_occupied(src_pos) &&
 	       module_map_.is_occupied(dst_pos));
+
+	const auto &src = module_map_[src_pos];
+	const auto &dst = module_map_[dst_pos];
+	if (!src.holds<Patchable>() || !dst.holds<Patchable>()) {
+		return false;
+	}
+
+	const auto num_outs = src.get<Patchable>().num_outs();
+	const auto num_ins = dst.get<Patchable>().num_ins();
+
 	avail_ins.fill(true);
 	avail_outs.fill(true);
 
@@ -165,18 +187,21 @@ bool Engine::connect_first(ModulePosition src_pos, ModulePosition dst_pos) {
 		}
 	}
 
-	auto first_true_idx = [](const auto &c) -> std::uint8_t {
-		return std::distance(
-		    c.begin(),
-		    std::find_if(c.begin(), c.end(), [](const bool b) { return b; }));
+	auto first_true_idx = [](const auto &ports) -> std::uint8_t {
+		for (std::size_t i{}; i < ports.size(); ++i) {
+			if (ports[i]) {
+				return i;
+			}
+		}
+		return ports.size();
 	};
 
 	const auto first_output = first_true_idx(avail_outs);
-	if (first_output == avail_outs.size()) {
+	if (first_output >= num_outs) {
 		return false;
 	}
 	const auto first_input = first_true_idx(avail_ins);
-	if (first_input == avail_ins.size()) {
+	if (first_input >= num_ins) {
 		return false;
 	}
 
@@ -184,6 +209,11 @@ bool Engine::connect_first(ModulePosition src_pos, ModulePosition dst_pos) {
 }
 
 bool Engine::disconnect_first(ModulePosition src_pos, ModulePosition dst_pos) {
+	for (const auto &c : connections_) {
+		if (c.src_pos == src_pos && c.dst_pos == dst_pos) {
+			return disconnect(src_pos, c.output_idx, dst_pos, c.input_idx);
+		}
+	}
 	return false;
 }
 
@@ -208,7 +238,6 @@ bool Engine::connection_exists(ModulePosition src_pos, std::uint8_t output_idx,
 	}
 	return false;
 }
-
 
 bool Engine::save_patch(std::string_view name) {
 	auto patch_file = SD.open(name.data(), FILE_WRITE);

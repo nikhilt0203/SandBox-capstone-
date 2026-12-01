@@ -89,29 +89,12 @@ void populate_ctrl_vals(Controllable &c, ModulePosition pos) {
 	}
 }
 
-} // namespace
-
 void draw_module_bank(std::size_t window_start) {
 	for (std::size_t i{}; i < limits::grid_cols; ++i) {
 		const auto bank_idx = (window_start + i) % module_bank.size();
 		display_engine.led_grid().draw_pixel(config::bank_start_idx + i,
 		                                     module_bank[bank_idx].name.color);
 	}
-}
-
-void App::update() {
-	display_engine.draw_modules();
-
-	if (selection_) {
-		display_engine.display_module(engine, selection_->pos);
-	}
-	draw_module_bank(bank_window_);
-	display_engine.render_frame();
-}
-
-void App::rotate_module_bank(std::int8_t amt) {
-	constexpr auto max = module_bank.size();
-	bank_window_ = (((bank_window_ + amt) % max) + max) % max;
 }
 
 void print_error_msg(Error e) {
@@ -150,18 +133,47 @@ bool create_module(ModuleType type, ModulePosition pos) {
 	return true;
 }
 
-void App::select_module(ModulePosition pos) {
-	selection_.emplace(ModuleSelection{engine.get_module(pos), pos});
+void draw_all_connections() {
+	for (const auto &c : engine.connections()) {
+		const auto src_pos = c.src_pos;
+
+		const auto path_color = [src_pos]() {
+			const auto d = engine.get_module(src_pos).get_if<Displayable>();
+			return d ? (d->led_color() * 0.08f) // dimmer source module color
+			         : nst::teensy::ColorRGB{0x111111};
+		}();
+		display_engine.draw_connection(src_pos, c.dst_pos, path_color);
+	}
 }
 
-bool is_create_action(std::uint16_t key_num_first,
-                      std::uint16_t key_num_second) {
-	return key_num_first >= config::bank_start_idx &&
-	       key_num_second < config::bank_start_idx;
+} // namespace
+void App::update() {
+	display_engine.draw_modules();
+
+	if (selection_) {
+		display_engine.display_module(engine, selection_->pos);
+	}
+	if (app_state_ == State::EDIT) {
+		draw_module_bank(bank_window_);
+	}
+	display_engine.render_frame();
 }
 
-bool connect(ModulePosition src, ModulePosition dst) {
-	return engine.connect(src, 0, dst, 0);
+void App::rotate_module_bank(std::int8_t amt) {
+	constexpr static auto max = module_bank.size();
+	bank_window_ = (((bank_window_ + amt) % max) + max) % max;
+}
+
+void App::select_module(ModuleView module, ModulePosition pos) {
+	if (!selection_locked_) {
+		selection_.emplace(ModuleSelection{module, pos});
+	}
+}
+
+void App::reset_selection() {
+	if (!selection_locked_) {
+		selection_.reset();
+	}
 }
 
 void App::delete_module(ModulePosition pos) {
@@ -205,7 +217,9 @@ struct : TimedAction {
 
 struct : TimedAction {
 	ModulePosition pos;
-	bool timeout(std::uint32_t now_ms) { return now_ms - time_started > 1500; }
+	bool time_reached(std::uint32_t now_ms) {
+		return now_ms - time_started > 1500;
+	}
 } delete_module_action{};
 
 bool is_in_module_grid(ModulePosition pos) {
@@ -216,96 +230,152 @@ bool is_in_module_bank(ModulePosition pos) {
 	return pos.value >= config::bank_start_idx;
 }
 
+void start_create_module_action(ModulePosition bank_pos) {
+	start(create_module_action, 0);
+	create_module_action.bank_pos = bank_pos;
+}
+
+// does nothing if action is already started
+void start_patch_modules_action(ModulePosition src_pos, std::uint32_t time) {
+	if (patch_modules_action.is_started) {
+		return;
+	}
+	start(patch_modules_action, time);
+	patch_modules_action.src_pos = src_pos;
+}
+
+void start_delete_module_action(ModulePosition delete_pos, std::uint32_t time) {
+	start(delete_module_action, time);
+	delete_module_action.pos = delete_pos;
+}
+
+class DefaultModuleDisplay : public Displayable {
+  public:
+	const ModuleDisplayInfo &display_info() const override {
+		return default_module_info;
+	}
+};
+
+static DefaultModuleDisplay default_displayable;
+
+void App::handle_patch_modules_action(ModulePosition dst_pos,
+                                      std::uint32_t evt_time) {
+	if (!patch_modules_action.is_started) {
+		return;
+	}
+
+	const auto src_pos = patch_modules_action.src_pos;
+	if (src_pos == dst_pos) {
+		return;
+	}
+
+	if (!patch_modules_action.timeout(evt_time)) {
+		Serial.printf("handling patch action between %d and %d\n",
+		              src_pos.value, dst_pos.value);
+		if (!engine.connection_exists(src_pos, dst_pos)) {
+			engine.connect_first(src_pos, dst_pos);
+		} else {
+			engine.disconnect_first(src_pos, dst_pos);
+			display_engine.led_grid().clear();
+		}
+		draw_all_connections();
+	}
+	reset(patch_modules_action);
+}
+
+void App::handle_create_module_action(ModulePosition new_pos) {
+	Serial.println("handling create action");
+	const auto bank_index =
+	    create_module_action.bank_pos.value - config::bank_start_idx;
+	const auto module_type =
+	    module_bank[(bank_index + bank_window_) % module_bank.size()].type;
+
+	if (create_module(module_type, new_pos)) {
+		select_module(engine.get_module(new_pos), new_pos);
+	} else {
+		selection_.reset();
+	}
+	reset(create_module_action);
+}
+
 void App::handle_keypad_press(KeypadEvent evt) {
 	const auto key_num = evt.data.key_num;
 	const auto pos = ModulePosition{key_num};
-	const bool module_at_pos = engine.has_module(pos);
+	const bool module_at_pos = is_in_module_grid(pos) && engine.has_module(pos);
 
 	auto press = [](Pressable &m) { m.on_rising_edge(); };
 
 	switch (app_state_) {
 	case State::VIEW: {
 		if (module_at_pos) {
-			select_module(pos);
-			nst::invoke_if<Pressable>(selection_->module, press);
+			auto &module = engine.get_module(pos);
+			nst::invoke_if<Pressable>(module, press);
+			select_module(module, pos);
 			break;
 		} else {
-			selection_.reset();
+			reset_selection();
 			break;
 		}
 	}
 	case State::EDIT: {
-		// if press is in bank, start create action and return
 		if (is_in_module_bank(pos)) {
-			start(create_module_action, evt.time);
-			create_module_action.bank_pos = pos;
+			start_create_module_action(pos);
+			reset(patch_modules_action);
+			reset(delete_module_action);
 			break;
 		}
 
-		// if module is pressed, could be either press, delete, or patch.
 		if (module_at_pos) {
-			select_module(pos);
-			nst::invoke_if<Pressable>(selection_->module, press);
-			start(delete_module_action, evt.time);
-			start(patch_modules_action, evt.time);
+			handle_patch_modules_action(pos, evt.time);
+
+			auto &module = engine.get_module(pos);
+			nst::invoke_if<Pressable>(module, press);
+			select_module(module, pos);
+			start_delete_module_action(pos, evt.time);
+			start_patch_modules_action(pos, evt.time);
+			break;
 		} else {
-			// can't be these actions
 			reset(patch_modules_action);
 			reset(delete_module_action);
+			reset_selection();
 		}
 
 		if (create_module_action.is_started && is_in_module_grid(pos)) {
-			const auto bank_index =
-			    create_module_action.bank_pos.value - config::bank_start_idx;
-			const auto module_type = module_bank[bank_index].type;
-
-			if (create_module(module_type, pos)) {
-				select_module(pos);
-				nst::invoke_if<Displayable>(
-				    selection_->module, [pos](const auto &d) {
-					    display_engine.add_module(d, pos);
-					    display_engine.display_module(engine, pos);
-				    });
-			} else {
-				selection_.reset();
-			}
-			reset(create_module_action);
+			handle_create_module_action(pos);
 			reset(patch_modules_action);
 			reset(delete_module_action);
 			break;
 		}
-		// if (module_at_pos && patch_modules_action.is_started) {
-		// 	if (!patch_modules_action.timeout(evt.time)) {
-		// 		const auto first_pos = patch_modules_action.src_pos;
-
-		// 		if (first_pos != pos) {
-		// 			engine.connection_exists(first_pos, pos)
-		// 			    ? engine.disconnect(first_pos, 0, pos, 0)
-		// 			    : engine.connect(first_pos, 0, pos, 0);
-		// 		}
-		// 	}
-		// 	reset(patch_modules_action);
-		// }
 	}
 	};
+}
+
+void App::handle_delete_module_action(ModulePosition pos,
+                                      std::uint32_t evt_time) {
+	Serial.println("handling delete module action");
+	if (!delete_module_action.is_started) {
+		return;
+	}
+	if (delete_module_action.time_reached(evt_time) &&
+	    delete_module_action.pos == pos) {
+		delete_module(pos);
+		reset(patch_modules_action); // may hold a position that's now empty
+		display_engine.led_grid().clear();
+		draw_all_connections();
+	}
+	reset(delete_module_action);
 }
 
 void App::handle_keypad_release(KeypadEvent evt) {
 	const auto pos = ModulePosition{evt.data.key_num};
 
-	if (selection_) {
+	// last pressed module is in selection_
+	if (selection_ && selection_->pos == pos) {
 		nst::invoke_if<Pressable>(selection_->module,
 		                          [](auto &m) { m.on_falling_edge(); });
 	}
 
-	if (delete_module_action.is_started) {
-		if (!delete_module_action.timeout(evt.time) &&
-		    delete_module_action.pos == pos) {
-			delete_module(pos);
-		}
-		reset(delete_module_action);
-		return;
-	}
+	handle_delete_module_action(pos, evt.time);
 }
 
 void App::operator()(KeypadEvent evt) {
@@ -328,6 +398,9 @@ void App::operator()(KnobEvent evt) {
 	} else {
 		nst::invoke_if<Controllable>(selection_->module, [this, evt](auto &m) {
 			const auto control_idx = evt.encoder_num;
+			if (control_idx >= m.num_controls()) {
+				return;
+			}
 			const auto new_val =
 			    m.change_control(ControlChange{control_idx, evt.delta});
 			display_engine.update_module_ctrl(selection_->pos, control_idx,
@@ -339,11 +412,29 @@ void App::operator()(KnobEvent evt) {
 void App::operator()(ButtonEvent evt) {
 	switch (evt.edge) {
 	case ButtonEvent::Edge::PRESSED: {
-		if (evt.button_num == config::mode_button_num) {
+		switch (evt.button_num) {
+		case config::mode_button_num: {
 			app_state_ =
 			    (app_state_ == State::EDIT) ? State::VIEW : State::EDIT;
+			break;
 		}
-		break;
+
+		case config::save_button_num: {
+			break;
+		}
+
+		case config::load_button_num: {
+			break;
+		}
+
+		case config::shift_button_num: {
+			selection_locked_ = !selection_locked_;
+			break;
+		}
+
+		default:
+			break;
+		};
 	}
 	case ButtonEvent::Edge::RELEASED:
 		break;

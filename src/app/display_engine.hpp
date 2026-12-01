@@ -55,7 +55,8 @@ class DisplayEngine {
 
 	void render_frame();
 
-	void draw_connection(ModulePosition src, ModulePosition dst);
+	void draw_connection(ModulePosition src, ModulePosition dst,
+	                     nst::teensy::ColorRGB color);
 
 	void display_module(const Engine &e, ModulePosition pos);
 
@@ -66,13 +67,7 @@ class DisplayEngine {
 	void update_module_ctrl(ModulePosition pos, std::size_t idx,
 	                        float normalized_val);
 
-	void draw_modules() {
-		for (std::size_t i{}; i < display_grid_.size(); ++i) {
-			const auto &e = display_grid_[i];
-			e.has_value() ? led_grid_.draw_pixel(i, e->module.led_color())
-			              : led_grid_.draw_pixel(i, 0);
-		}
-	}
+	void draw_modules();
 
 	[[nodiscard]] const auto &led_grid() const { return led_grid_; }
 	[[nodiscard]] const auto &screen() const { return screen_; }

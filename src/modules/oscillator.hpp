@@ -1,6 +1,7 @@
 #ifndef SANDBOX_OSCILLATOR_HPP_
 #define SANDBOX_OSCILLATOR_HPP_
 
+#include "audio/audio_trigger.hpp"
 #include "controllable.hpp"
 #include "displayable.hpp"
 #include "module_display_info.hpp"
@@ -37,6 +38,8 @@ class Oscillator : public Patchable, public Controllable, public Displayable {
 	ColoredText display_text() const override;
 	nst::teensy::ColorRGB led_color() const override;
 
+	void trigger(AudioEdge e);
+
   protected:
 	void init_synth();
 	void update_frequency();
@@ -58,7 +61,9 @@ class Oscillator : public Patchable, public Controllable, public Displayable {
 	    ModuleControl{curves::linear<int>, &Self::update_waveform};
 
 	AudioSynthWaveformModulated synth_;
+	AudioTriggerInput<Self> waveform_trig_{*this};
 	nst::teensy::AudioID synth_id_;
+	nst::teensy::AudioID waveform_trig_id_;
 
 	ModuleParameter<float> frequency_{0.01f, 18000.0f, 440.0f};
 	ModuleParameter<int> fine_tune_offset_{-50, 50, 0};

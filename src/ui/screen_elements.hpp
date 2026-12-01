@@ -151,9 +151,10 @@ class Knob : public ScreenElement {
 
 class PortsDisplay : public ScreenElement {
   public:
-	PortsDisplay(const ModulePortNames &labels,
-	             const nst::vector_8U<nst::teensy::ColorRGB> &colors, int x,
-	             int y, GFXcanvas16 &frame)
+	PortsDisplay(
+	    const ModulePortNames &labels,
+	    const std::array<nst::teensy::ColorRGB, limits::max_in_ports> &colors,
+	    int x, int y, GFXcanvas16 &frame)
 	    : ScreenElement{x, y, 0, square_width, frame}, labels_{labels},
 	      colors_{colors} {
 		const auto num_ports = labels_.size();
@@ -165,6 +166,11 @@ class PortsDisplay : public ScreenElement {
 	void draw() const {
 		for (std::size_t i{}; i < std::min(labels_.size(), colors_.size());
 		     ++i) {
+			const auto label_text = labels_[i].view();
+			if (label_text.empty()) {
+				continue;
+			}
+
 			int x = x_ + i * (square_width + spacing_px);
 			const auto color_565 =
 			    static_cast<nst::teensy::Color565>(colors_[i]);
@@ -178,10 +184,10 @@ class PortsDisplay : public ScreenElement {
 				                     square_width - 2, square_radius,
 				                     color_565.hex());
 			} else {
-				text_color = 0x6060;
+				text_color = ILI9341_DARKGREY;
 			}
 
-			Text label({labels_[i].view(), text_color, 1}, 0, 0, frame_);
+			Text label({label_text, text_color, 1}, 0, 0, frame_);
 			label.center_x(x, square_width);
 			label.center_y(y_, square_width);
 			label.draw();
@@ -195,7 +201,7 @@ class PortsDisplay : public ScreenElement {
 	constexpr static auto text_x_offset = 0;
 	constexpr static auto text_y_offset = 1;
 	const ModulePortNames &labels_;
-	const nst::vector_8U<nst::teensy::ColorRGB> &colors_;
+	const std::array<nst::teensy::ColorRGB, limits::max_in_ports> &colors_;
 };
 
 class ModuleDisplay : public ScreenElement {
@@ -204,8 +210,10 @@ class ModuleDisplay : public ScreenElement {
 	    ColoredText name, const ModuleControlNames &ctrl_labels,
 	    const ModulePortNames &in_names, const ModulePortNames &out_names,
 	    const std::array<std::uint8_t, limits::max_module_ctrls> &ctrl_vals,
-	    const nst::vector_8U<nst::teensy::ColorRGB> &in_colors,
-	    const nst::vector_8U<nst::teensy::ColorRGB> &out_colors,
+	    const std::array<nst::teensy::ColorRGB, limits::max_in_ports>
+	        &in_colors,
+	    const std::array<nst::teensy::ColorRGB, limits::max_out_ports>
+	        &out_colors,
 	    GFXcanvas16 &frame)
 	    : ScreenElement{frame_width, frame_height, frame},
 	      name_{{name.text, name.color, name_size}, 0, 65, frame},

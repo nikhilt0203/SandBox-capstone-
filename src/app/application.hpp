@@ -34,17 +34,24 @@ class App {
 		ModulePosition pos;
 	};
 	std::optional<ModuleSelection> selection_{};
+	std::optional<ModuleView> displaying_module_{};
+	bool selection_locked_{};
 
 	void handle_keypad_press(KeypadEvent evt);
 	void handle_keypad_release(KeypadEvent evt);
 
-	void select_module(ModulePosition pos);
+	void select_module(ModuleView module, ModulePosition pos);
+	void reset_selection();
 
 	void rotate_module_bank(std::int8_t amt);
 
 	void display_module_bank();
 
 	void delete_module(ModulePosition pos);
+
+	void handle_create_module_action(ModulePosition new_pos);
+	void handle_patch_modules_action(ModulePosition dst_pos, std::uint32_t evt_time);
+    void handle_delete_module_action(ModulePosition pos, std::uint32_t evt_time);
 };
 
 } // namespace sndbx

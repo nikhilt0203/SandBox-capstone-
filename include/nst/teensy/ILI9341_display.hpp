@@ -18,12 +18,6 @@ class TFT {
 	TFT(nst::pin cs_pin, nst::pin dc_pin)
 	    : tft_(cs_pin.num, dc_pin.num), buffer1_{width, height},
 	      buffer2_{width, height}, double_buffer_{&buffer1_, &buffer2_} {
-		static unsigned count = 0;
-		Serial.printf("TFT constructor #%u\n", ++count);
-
-		Serial.printf("buffer1: %p\n", buffer1_.getBuffer());
-		Serial.printf("buffer2: %p\n", buffer2_.getBuffer());
-
 		tft_.begin();
 		tft_.setRotation(3);
 		tft_.fillScreen(0);

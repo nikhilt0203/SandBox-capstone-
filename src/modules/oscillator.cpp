@@ -32,14 +32,30 @@ inline constexpr std::array<Waveform, 7> osc_waveforms = {
 namespace sndbx {
 
 bool Oscillator::link(AudioGraph &graph) {
-	return audio::register_devices(graph, {&synth_, synth_id_});
+	return audio::register_devices(
+	    graph, {{&synth_, synth_id_}, {&waveform_trig_, waveform_trig_id_}});
 }
 
-void Oscillator::unlink(AudioGraph &graph) { graph.remove(synth_id_); }
+void Oscillator::unlink(AudioGraph &graph) {
+	graph.remove(synth_id_);
+	graph.remove(waveform_trig_id_);
+}
 
 AudioPoint Oscillator::patch_point(ModulePort port) const {
-	assert(port.index == 0);
-	return audio::make_patch_point(synth_id_);
+	auto in_map = [this](auto in) {
+		switch (in) {
+		case 0:
+			return audio::make_patch_point(synth_id_);
+		case 1:
+			return audio::make_patch_point(waveform_trig_id_);
+		}
+		nst::unreachable();
+	};
+	auto out_map = [this](auto out) {
+		assert(out == 0);
+		return audio::make_patch_point(synth_id_);
+	};
+	return audio::map_module_port(port, in_map, out_map);
 }
 
 float Oscillator::change_control(ControlChange cc) {
@@ -63,6 +79,17 @@ ColoredText Oscillator::display_text() const {
 
 nst::teensy::ColorRGB Oscillator::led_color() const {
 	return osc_waveforms[waveform_idx_].color;
+}
+
+void Oscillator::trigger(AudioEdge e) {
+	switch (e) {
+	case AudioEdge::RISING_EDGE: {
+		waveform_ctrl.change(*this, waveform_idx_, 1);
+		break;
+	}
+	case AudioEdge::FALLING_EDGE:
+		break;
+	}
 }
 
 void Oscillator::update_frequency() {

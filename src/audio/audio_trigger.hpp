@@ -23,29 +23,20 @@ template <class Triggerable> class AudioTriggerInput : public AudioStream {
 		audio_block_t *block = receiveReadOnly(0);
 
 		if (!block) {
-			if (last_rising_) {
-				last_rising_ = false;
-				target_.trigger(AudioEdge::FALLING_EDGE);
-			}
 			return;
 		}
 
-		bool saw_high;
-
 		for (std::size_t i{}; i < AUDIO_BLOCK_SAMPLES; ++i) {
 			const float sample = block->data[i] / 32767.0f;
-			if (sample >= threshold_) {
-				saw_high = true;
-				break;
-			}
-		}
+			const bool high = sample >= threshold_;
 
-		if (saw_high && !last_rising_) {
-			last_rising_ = true;
-			target_.trigger(AudioEdge::RISING_EDGE);
-		} else if (!saw_high && last_rising_) {
-			last_rising_ = false;
-			target_.trigger(AudioEdge::FALLING_EDGE);
+			if (high && !last_rising_) {
+				last_rising_ = true;
+				target_.trigger(AudioEdge::RISING_EDGE);
+			} else if (!high && last_rising_) {
+				last_rising_ = false;
+				target_.trigger(AudioEdge::FALLING_EDGE);
+			}
 		}
 
 		release(block);

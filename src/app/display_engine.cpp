@@ -8,17 +8,17 @@ namespace sndbx {
 namespace {
 // Helpers to convert between position index and row, col
 auto to_row_col(ModulePosition pos) {
-	return std::pair{pos.value / limits::grid_rows,
+	return std::pair{pos.value / limits::grid_cols,
 	                 pos.value % limits::grid_cols};
 }
 
 template <typename T = ModulePosition::underlying_t>
 auto to_index(T row, T col) {
-	return row * limits::grid_rows + col;
+	return row * limits::grid_cols + col;
 }
 
 using PortColors =
-    nst::inplace_vector<nst::teensy::ColorRGB, limits::max_in_ports>;
+    std::array<nst::teensy::ColorRGB, limits::max_in_ports>;
 
 auto connected_module_colors(const Engine &e, ModulePosition pos) {
 	PortColors input_colors;
@@ -81,14 +81,19 @@ auto DisplayEngine::get_path(ModulePosition start, ModulePosition end)
 	return path;
 }
 
-void DisplayEngine::draw_connection(ModulePosition src, ModulePosition dst) {
-	const auto path_color =
-	    (display_grid_[src.value]->module.led_color() * config::led_brightness)
-	        .hex();
+void DisplayEngine::draw_modules() {
+	for (std::size_t i{}; i < display_grid_.size(); ++i) {
+		if (const auto &e = display_grid_[i]) {
+			led_grid_.draw_pixel(i, e->module.led_color());
+		}
+	}
+}
 
-	auto draw_path = [this, path_color](const auto &path) {
+void DisplayEngine::draw_connection(ModulePosition src, ModulePosition dst,
+                                    nst::teensy::ColorRGB color) {
+	auto draw_path = [this, color](const auto &path) {
 		for (auto idx : path) {
-			led_grid_.draw_pixel(idx, path_color);
+			led_grid_.draw_pixel(idx, color);
 		}
 	};
 
@@ -106,17 +111,15 @@ void DisplayEngine::draw_connection(ModulePosition src, ModulePosition dst) {
 	const auto path1 = get_path(src, dst);
 	const auto path1_crossings = count_modules_crossed(path1);
 
-	if (path1_crossings == 0) {
+	if (path1_crossings == 1) {
 		draw_path(path1);
 		return;
 	}
 
 	const auto path2 = get_path(dst, src);
-	const auto path2_crossings = count_modules_crossed(path1);
+	const auto path2_crossings = count_modules_crossed(path2);
 
-	if (path2_crossings < path1_crossings) {
-		draw_path(path2);
-	}
+	path2_crossings < path1_crossings ? draw_path(path2) : draw_path(path1);
 }
 
 void DisplayEngine::add_module(const Displayable &module, ModulePosition pos) {
@@ -133,20 +136,17 @@ void DisplayEngine::display_module(const Engine &engine, ModulePosition pos) {
 		return;
 	}
 
-	const auto &[ctrl_vals, module] = *entry;
+	const auto &module = entry->module;
 	const auto &info = module.display_info();
 
 	const auto [input_colors, output_colors] =
 	    connected_module_colors(engine, pos);
 
-	const auto module_page = ui::ModuleDisplay{module.display_text(),
-	                                           info.ctrl_names,
-	                                           info.in_names,
-	                                           info.out_names,
-	                                           ctrl_vals,
-	                                           input_colors,
-	                                           output_colors,
-	                                           screen_.current_frame()};
+	const auto module_page = ui::ModuleDisplay{
+	    module.display_text(), info.ctrl_names,        info.in_names,
+	    info.out_names,        entry->ctrl_vals,       input_colors,
+	    output_colors,         screen_.current_frame()};
+
 	screen_.clear();
 	module_page.draw();
 }
@@ -154,8 +154,8 @@ void DisplayEngine::display_module(const Engine &engine, ModulePosition pos) {
 void DisplayEngine::update_module_ctrl(ModulePosition pos, std::size_t idx,
                                        float normalized_val) {
 	// scale from float 0.0 - 1.0 to 0 - 255
-	display_grid_[pos.value]->ctrl_vals[idx] =
-	    normalized_val * std::numeric_limits<std::uint8_t>::max();
+	const auto val = normalized_val * std::numeric_limits<std::uint8_t>::max();
+	display_grid_[pos.value]->ctrl_vals[idx] = val;
 }
 
 } // namespace sndbx

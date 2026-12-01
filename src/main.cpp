@@ -1,5 +1,4 @@
 #include "app/application.hpp"
-// #include "test_hardware.hpp"
 
 //***********************************
 //  SandBox modular synthesizer
@@ -8,11 +7,4 @@
 
 void setup() { sndbx::app::init(); }
 
-void loop() {
-	// update();
-	sndbx::app::loop();
-	// // for (int i{}; i < 2; ++i)
-	// test_screen();
-	// for (int i{}; i < 4; ++i)
-	// 	test_leds();
-}
+void loop() { sndbx::app::loop(); }

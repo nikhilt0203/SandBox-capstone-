@@ -42,9 +42,11 @@ struct ModuleDisplayInfo {
 	      description{desc} {}
 };
 
+inline constexpr ModuleDisplayInfo default_module_info = {
+    {"unnamed", 0xFFFFFF}, "no description", {}, {}, {}};
+
 template <class Module>
-inline constexpr ModuleDisplayInfo module_info = {
-    {"unnamed", 0xFFFFFF}, "unknown", {}, {}, {}};
+inline constexpr ModuleDisplayInfo module_info = default_module_info;
 
 // template <class Module>
 // inline constexpr auto num_ins = module_info<Module>.in_names.size();
