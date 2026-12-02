@@ -16,7 +16,7 @@ class Displayable {
 
 	[[nodiscard]] virtual ColoredText display_text() const {
 		const auto &name = display_info().name;
-		return ColoredText{name.text.view(), name.color};
+		return ColoredText{name.text.data(), name.color};
 	}
 
 	[[nodiscard]] virtual nst::teensy::ColorRGB led_color() const {

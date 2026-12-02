@@ -55,22 +55,6 @@ template <typename TypeErasedWrapper, std::size_t Capacity> class ModuleMap {
 	const auto &data() const { return data_; }
 	auto &data() { return data_; }
 
-	template <typename Func> void for_each(Func &&f) const {
-		for (const auto &e : data_) {
-			if (e) {
-				std::forward<Func>(f)(e->module);
-			}
-		}
-	}
-
-	template <typename Func> void for_each(Func &&f) {
-		for (auto &e : data_) {
-			if (e) {
-				std::forward<Func>(f)(e->module);
-			}
-		}
-	}
-
   private:
 	auto &get(ModulePosition pos) {
 		auto &entry = data_[pos.value];

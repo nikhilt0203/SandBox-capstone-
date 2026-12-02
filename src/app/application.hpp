@@ -1,12 +1,10 @@
 #ifndef SANDBOX_APP_HPP_
 #define SANDBOX_APP_HPP_
 
-#include <nst/span.hpp>
-
-#include "display_engine.hpp"
-#include "engine.hpp"
+#include "engine/module_position.hpp"
+#include "engine/module_view.hpp"
 #include "event.hpp"
-#include "modules/factory/module_bank.hpp"
+#include "module_bank.hpp"
 
 namespace sndbx::app {
 

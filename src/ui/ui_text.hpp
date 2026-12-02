@@ -9,7 +9,7 @@
 namespace sndbx {
 
 struct ColoredText {
-	std::string_view text{};
+	const char *text{};
 	nst::teensy::ColorRGB color{};
 };
 

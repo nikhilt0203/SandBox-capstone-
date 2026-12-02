@@ -6,22 +6,13 @@
 
 #include "audio.hpp"
 #include "config/config.hpp"
-#include "modules/factory/module_map.hpp"
-#include "modules/factory/module_pools.hpp"
-#include "modules/module_interfaces.hpp"
+#include "module_interfaces.hpp"
+#include "module_map.hpp"
+#include "module_pools.hpp"
+#include "module_types.hpp"
+#include "module_view.hpp"
 
 namespace sndbx {
-
-namespace detail {
-template <class InterfaceList> struct ModuleView {};
-
-template <class... Interfaces>
-struct ModuleView<nst::type_list<Interfaces...>> {
-	using type = nst::poly_view<Interfaces...>;
-};
-} // namespace detail
-
-using ModuleView = detail::ModuleView<ModuleInterfaces>::type;
 
 struct ModuleConnection {
 	ModulePosition src_pos;

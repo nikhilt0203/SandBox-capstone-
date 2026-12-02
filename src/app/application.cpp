@@ -7,9 +7,10 @@
 #include <nst/teensy/trellis.hpp>
 
 #include "config/pinouts.hpp"
+#include "engine/display_engine.hpp"
+#include "engine/engine.hpp"
 #include "io/sd_card.hpp"
 #include "sandbox_logo_bitmap.hpp"
-#include "timer.hpp"
 
 namespace sndbx {
 namespace {
@@ -91,6 +92,9 @@ void populate_ctrl_vals(Controllable &c, ModulePosition pos) {
 
 void draw_module_bank(std::size_t window_start) {
 	for (std::size_t i{}; i < limits::grid_cols; ++i) {
+		if (i >= module_bank.size()) {
+			return;
+		}
 		const auto bank_idx = (window_start + i) % module_bank.size();
 		display_engine.led_grid().draw_pixel(config::bank_start_idx + i,
 		                                     module_bank[bank_idx].name.color);
@@ -115,7 +119,8 @@ void print_error_msg(Error e) {
 	}();
 
 	if (!msg.empty()) {
-		ui::clear_and_draw<ui::ErrorDisplay>(display_engine.screen(), msg);
+		ui::clear_and_draw<ui::ErrorDisplay>(display_engine.screen(),
+		                                     msg.data());
 	}
 }
 
@@ -179,16 +184,6 @@ void App::reset_selection() {
 void App::delete_module(ModulePosition pos) {
 	engine.delete_module(pos);
 	display_engine.reset(pos);
-}
-
-void App::display_module_bank() {
-	auto &leds = display_engine.led_grid();
-
-	for (std::size_t i{}; i < limits::grid_cols; ++i) {
-		const auto bank_index = (bank_window_ + i) % module_bank.size();
-		const auto module_color = module_bank[bank_index].name.color;
-		leds.draw_pixel(config::bank_start_idx + i, module_color);
-	}
 }
 
 struct TimedAction {
@@ -350,6 +345,13 @@ void App::handle_keypad_press(KeypadEvent evt) {
 	};
 }
 
+auto module_name(ModulePosition pos) {
+	auto &m = engine.get_module(pos);
+	return m.holds<Displayable>()
+	           ? m.get<Displayable>().display_info().name.text
+	           : "unnamed";
+}
+
 void App::handle_delete_module_action(ModulePosition pos,
                                       std::uint32_t evt_time) {
 	Serial.println("handling delete module action");
@@ -359,8 +361,11 @@ void App::handle_delete_module_action(ModulePosition pos,
 	if (delete_module_action.time_reached(evt_time) &&
 	    delete_module_action.pos == pos) {
 		delete_module(pos);
+		reset_selection();
 		reset(patch_modules_action); // may hold a position that's now empty
+
 		display_engine.led_grid().clear();
+		display_engine.screen().clear();
 		draw_all_connections();
 	}
 	reset(delete_module_action);

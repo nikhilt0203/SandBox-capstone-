@@ -1,11 +1,7 @@
 #ifndef SANDBOX_MIXER_HPP_
 #define SANDBOX_MIXER_HPP_
 
-#include "controllable.hpp"
-#include "displayable.hpp"
-#include "module_display_info.hpp"
-#include "module_parameter.hpp"
-#include "patchable.hpp"
+#include "engine/module_lib.hpp"
 
 namespace sndbx {
 class Mixer;

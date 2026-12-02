@@ -1,11 +1,7 @@
 #ifndef SANDBOX_AUDIO_OUT_HPP_
 #define SANDBOX_AUDIO_OUT_HPP_
 
-#include "animatable.hpp"
-#include "controllable.hpp"
-#include "displayable.hpp"
-#include "io/serializable.hpp"
-#include "patchable.hpp"
+#include "engine/module_lib.hpp"
 #include "ui/screen_elements.hpp"
 
 namespace sndbx {

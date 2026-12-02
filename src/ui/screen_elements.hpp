@@ -7,7 +7,7 @@
 #include <nst/teensy/ILI9341_display.hpp>
 
 #include "config/config.hpp"
-#include "modules/module_display_info.hpp"
+#include "engine/module_display_info.hpp"
 #include "ui/ui_element.hpp"
 #include "ui/ui_text.hpp"
 
@@ -20,7 +20,7 @@ namespace ui {
 class Text : public ScreenElement {
   public:
 	Text(SizedColoredText data, int x, int y, GFXcanvas16 &frame)
-	    : ScreenElement{x, y, 0, 0, frame}, text_{data.text.data()},
+	    : ScreenElement{x, y, 0, 0, frame}, text_{data.text},
 	      color_565_{to_565_hex(data.color)}, size_{data.size} {
 		frame.setTextSize(size_);
 		int16_t x_ignore, y_ignore;
@@ -44,7 +44,7 @@ class Text : public ScreenElement {
 		frame.setTextColor(to_565(data.color).hex());
 		frame.setTextSize(data.size);
 		frame.setCursor(x, y);
-		frame.print(data.text.data());
+		frame.print(data.text);
 	}
 
   private:
@@ -64,9 +64,9 @@ class Text : public ScreenElement {
 
 class ErrorDisplay : public ScreenElement {
   public:
-	ErrorDisplay(std::string_view text, GFXcanvas16 &frame)
+	ErrorDisplay(const char *msg, GFXcanvas16 &frame)
 	    : ScreenElement{frame_width, frame_height, frame},
-	      text_{{text, 0xFFFFFF, 1}, 0, 120, frame} {
+	      text_{{msg, 0xFFFFFF, 1}, 0, 120, frame} {
 		text_.center_x();
 	}
 
@@ -166,8 +166,8 @@ class PortsDisplay : public ScreenElement {
 	void draw() const {
 		for (std::size_t i{}; i < std::min(labels_.size(), colors_.size());
 		     ++i) {
-			const auto label_text = labels_[i].view();
-			if (label_text.empty()) {
+			const auto label_text = labels_[i];
+			if (label_text.is_empty()) {
 				continue;
 			}
 
@@ -187,7 +187,7 @@ class PortsDisplay : public ScreenElement {
 				text_color = ILI9341_DARKGREY;
 			}
 
-			Text label({label_text, text_color, 1}, 0, 0, frame_);
+			Text label({label_text.data(), text_color, 1}, 0, 0, frame_);
 			label.center_x(x, square_width);
 			label.center_y(y_, square_width);
 			label.draw();
@@ -266,7 +266,7 @@ class ModuleDisplay : public ScreenElement {
 
 class BankDisplayPage : public ScreenElement {
   public:
-	BankDisplayPage(std::string_view name, std::string_view description,
+	BankDisplayPage(const char *name, const char *description,
 	                std::uint32_t color, GFXcanvas16 &frame)
 	    : ScreenElement{frame_width, frame_height, frame_},
 	      module_name_{
@@ -450,7 +450,7 @@ template <std::size_t N> class OscilloscopeFrame : public ScreenElement {
 
 class KeyboardElement : public ScreenElement {
   public:
-	KeyboardElement(std::string_view current_text, GFXcanvas16 &frame)
+	KeyboardElement(const char *current_text, GFXcanvas16 &frame)
 	    : ScreenElement{0, 60, 0, 0, frame},
 	      cur_text_{
 	          {current_text, nst::teensy::to_rgb_hex(ILI9341_LIGHTGREY), 2},
@@ -523,7 +523,7 @@ class KeyboardElement : public ScreenElement {
 	constexpr static auto num_rows = num_keys / 7;
 
 	inline constexpr static auto key_labels FLASHMEM =
-	    std::array<std::string_view, num_keys>{
+	    std::array<const char *, num_keys>{
 	        "a", "b", "c", "d", "e", "f", "g", "h",   "i", "j",
 	        "k", "l", "m", "n", "o", "p", "q", "r",   "s", "t",
 	        "u", "v", "w", "x", "y", "z", "0", "1",   "2", "3",

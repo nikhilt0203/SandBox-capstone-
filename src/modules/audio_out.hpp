@@ -1,10 +1,8 @@
 #ifndef SANDBOX_AUDIO_OUT_HPP_
 #define SANDBOX_AUDIO_OUT_HPP_
 
-#include "controllable.hpp"
-#include "displayable.hpp"
+#include "engine/module_lib.hpp"
 #include "io/serializable.hpp"
-#include "patchable.hpp"
 
 namespace sndbx {
 class AudioOut;

@@ -4,13 +4,12 @@
 #include <array>
 #include <optional>
 
-#include <nst/poly_view.hpp>
 #include <nst/teensy/ILI9341_display.hpp>
 #include <nst/teensy/trellis_led_display.hpp>
 
+#include "displayable.hpp"
 #include "engine.hpp"
-#include "modules/displayable.hpp"
-#include "modules/factory/module_position.hpp"
+#include "module_position.hpp"
 #include "ui/screen_elements.hpp"
 
 namespace sndbx {
@@ -42,7 +41,7 @@ inline void print(Screen &s, ColoredText text, std::uint32_t size = 4,
 	frame.setTextColor(to_565_hex(text.color));
 	frame.setTextSize(size);
 	frame.setCursor(x, y);
-	frame.print(text.text.data());
+	frame.print(text.text);
 }
 
 } // namespace sndbx::ui

@@ -5,7 +5,7 @@
 
 #include "io/sd_card.hpp"
 #include "io/serializable.hpp"
-#include "modules/patchable.hpp"
+#include "patchable.hpp"
 
 namespace sndbx {
 

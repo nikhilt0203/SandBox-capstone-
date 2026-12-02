@@ -2,7 +2,6 @@
 #define SANDBOX_PARAMETER_HPP_
 
 #include "Arduino.h"
-#include "curves.hpp"
 #include <type_traits>
 
 namespace sndbx {

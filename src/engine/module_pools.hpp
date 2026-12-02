@@ -19,11 +19,12 @@ template <class Module> static void release(void *module) {
 using ReleaseTable = std::array<void (*)(void *), ModuleTypes::size>;
 
 template <std::size_t... Is>
-inline constexpr auto make_table(std::index_sequence<Is...>) {
+inline constexpr auto make_release_table(std::index_sequence<Is...>) {
 	return ReleaseTable{&release<ModuleTypes::get<Is>>...};
 }
 
-inline constexpr auto release_table = make_table(ModuleTypes::index_sequence{});
+inline constexpr auto release_table =
+    make_release_table(ModuleTypes::index_sequence{});
 
 } // namespace detail
 

@@ -2,19 +2,13 @@
 
 #include <nst/teensy/audio_guard.hpp>
 
-#include "audio.hpp"
-#include "controllable.hpp"
-#include "displayable.hpp"
-#include "module_display_info.hpp"
-
 namespace {
 struct Waveform {
-	constexpr Waveform(std::string_view name, short id,
-	                   nst::teensy::ColorRGB color)
+	constexpr Waveform(const char *name, short id, nst::teensy::ColorRGB color)
 	    : id{id}, name{name}, color{color} {}
 
 	short id;
-	std::string_view name;
+	const char *name;
 	nst::teensy::ColorRGB color;
 };
 
@@ -61,7 +55,8 @@ AudioPoint Oscillator::patch_point(ModulePort port) const {
 float Oscillator::change_control(ControlChange cc) {
 	switch (cc.index) {
 	case 0:
-		return coarse_ctrl.change(*this, frequency_, cc.delta);
+		// add more visual resolution to the low end
+		return powf(coarse_ctrl.change(*this, frequency_, cc.delta), 0.3f);
 	case 1:
 		return fine_ctrl.change(*this, fine_tune_offset_, cc.delta);
 	case 2:

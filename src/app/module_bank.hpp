@@ -1,7 +1,8 @@
 #ifndef SANDBOX_MODULE_BANK_HPP_
 #define SANDBOX_MODULE_BANK_HPP_
 
-#include "module_types.hpp"
+#include "engine/module_types.hpp"
+#include <array>
 
 namespace sndbx {
 

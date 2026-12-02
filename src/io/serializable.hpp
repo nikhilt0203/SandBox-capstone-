@@ -2,7 +2,6 @@
 #define SANDBOX_SERIALIZABLE_HPP_
 
 #include "config/config.hpp"
-#include "modules/factory/module_types.hpp"
 #include <nst/inplace_vector.hpp>
 
 namespace sndbx {
@@ -42,9 +41,9 @@ void save_params(SerializationBuffer &sb, const Params &...params) {
 
 template <typename... Params>
 void load_params(SerializationBuffer &sb, Params &...params) {
-	(denormalize(params, static_cast<float>(sb.read()) /
-	                         static_cast<float>(
-	                             std::numeric_limits<std::byte>::max())),
+	(denormalize(params,
+	             static_cast<float>(sb.read()) /
+	                 static_cast<float>(std::numeric_limits<std::byte>::max())),
 	 ...);
 }
 

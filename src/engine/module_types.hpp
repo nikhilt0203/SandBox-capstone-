@@ -9,11 +9,11 @@
 #include "modules/envelope.hpp"
 #include "modules/mixer.hpp"
 #include "modules/oscillator.hpp"
+#include "modules/vcf.hpp"
 
 namespace sndbx {
-class AudioOut;
 // Modules recognized by the system *add to the end, old saved pa
-using ModuleTypes = nst::type_list<Oscillator, Envelope, Mixer, AudioOut>;
+using ModuleTypes = nst::type_list<AudioOut, Oscillator, VCF, Envelope, Mixer>;
 
 // Module types that can be created by the user
 using ModuleBankTypes = ModuleTypes;
@@ -43,7 +43,7 @@ struct ModuleType : public nst::strong_alias<std::size_t, ModuleType> {
 // Get the value representation of a module type
 template <class Module,
           typename = std::enable_if_t<ModuleTypes::contains_v<Module>>>
-inline constexpr ModuleType module_type{ModuleTypes::index_of<Module>};
+inline constexpr auto module_type = ModuleType{ModuleTypes::index_of<Module>};
 
 } // namespace sndbx
 
