@@ -267,8 +267,8 @@ class ModuleDisplay : public ScreenElement {
 class BankDisplayPage : public ScreenElement {
   public:
 	BankDisplayPage(const char *name, const char *description,
-	                std::uint32_t color, GFXcanvas16 &frame)
-	    : ScreenElement{frame_width, frame_height, frame_},
+	                nst::teensy::ColorRGB color, GFXcanvas16 &frame)
+	    : ScreenElement{frame_width, frame_height, frame},
 	      module_name_{
 	          {name, color, module_name_size}, x(), module_name_y, frame},
 	      description_{
@@ -284,12 +284,16 @@ class BankDisplayPage : public ScreenElement {
 		module_name_.draw();
 		description_.draw();
 
-		Text tip{{"Scroll with knob 1.", 0x606060, 1}, 50, 200, frame_};
+		Text tip{
+		    {"press an open square to create", 0x606060, 1}, 50, 200, frame_};
 		tip.center_x();
+		frame_.drawRoundRect(module_name_.x(), module_name_.y(),
+		                     module_name_.width(), module_name_.height(), 2,
+		                     module_name_.color());
 		tip.draw();
 	}
 
-	static constexpr std::uint8_t module_name_size = 3;
+	static constexpr std::uint8_t module_name_size = 2;
 	static constexpr std::uint8_t description_size = 1;
 
 	static constexpr std::uint8_t module_name_y = 70;

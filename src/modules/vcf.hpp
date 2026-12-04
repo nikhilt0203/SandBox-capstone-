@@ -8,16 +8,14 @@ namespace sndbx {
 class VCF;
 
 template <>
-inline constexpr ModuleDisplayInfo module_info<VCF>{
-    {"vcf", 0xFF00FF},
-    "applies a filter to the input signal.",
-    {"cutoff", "reso", "fm", "mode"},
-    {"in", "fm"},
-    {"out"}};
+inline constexpr auto module_info<VCF> =
+    ModuleDisplayInfo{{"vcf", 0xFF00FF},
+                      "applies a filter to the input signal.",
+                      {"cutoff", "reso", "fm", "mode"},
+                      {"in", "fm"},
+                      {"out"}};
 
 class VCF : public Patchable, public Controllable, public Displayable {
-	using Self = VCF;
-
   public:
 	VCF() : Patchable{2, 1}, Controllable{4} {}
 
@@ -44,16 +42,16 @@ class VCF : public Patchable, public Controllable, public Displayable {
 	ModuleParameter<int> filter_mode_{0, 2, 0};
 
 	constexpr static auto cutoff_ctrl =
-	    ModuleControl{curves::frequency_curve, &Self::update_cutoff};
+	    ModuleControl{curves::frequency_curve, &VCF::update_cutoff};
 
 	constexpr static auto resonance_ctrl = ModuleControl{
-	    curves::linear<float, nst::percent<25>>, &Self::update_resonance};
+	    curves::linear<float, nst::percent<25>>, &VCF::update_resonance};
 
 	constexpr static auto fm_depth_ctrl = ModuleControl{
-	    curves::linear<float, nst::percent<25>>, &Self::update_fm_depth};
+	    curves::linear<float, nst::percent<25>>, &VCF::update_fm_depth};
 
 	constexpr static auto filter_mode_ctrl =
-	    ModuleControl{curves::linear<int>, &Self::update_filter_mode};
+	    ModuleControl{curves::linear<int>, &VCF::update_filter_mode};
 };
 
 } // namespace sndbx

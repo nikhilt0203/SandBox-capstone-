@@ -17,8 +17,7 @@ auto to_index(T row, T col) {
 	return row * limits::grid_cols + col;
 }
 
-using PortColors =
-    std::array<nst::teensy::ColorRGB, limits::max_in_ports>;
+using PortColors = std::array<nst::teensy::ColorRGB, limits::max_in_ports>;
 
 auto connected_module_colors(const Engine &e, ModulePosition pos) {
 	PortColors input_colors;
@@ -84,16 +83,19 @@ auto DisplayEngine::get_path(ModulePosition start, ModulePosition end)
 void DisplayEngine::draw_modules() {
 	for (std::size_t i{}; i < display_grid_.size(); ++i) {
 		if (const auto &e = display_grid_[i]) {
-			led_grid_.draw_pixel(i, e->module.led_color());
+			led_grid_.draw_pixel(i, e->module.led_color() * led_brightness_);
 		}
 	}
 }
 
+void DisplayEngine::draw_led(std::size_t index, nst::teensy::ColorRGB color) {
+	led_grid_.draw_pixel(index, color * led_brightness_);
+}
 void DisplayEngine::draw_connection(ModulePosition src, ModulePosition dst,
                                     nst::teensy::ColorRGB color) {
 	auto draw_path = [this, color](const auto &path) {
 		for (auto idx : path) {
-			led_grid_.draw_pixel(idx, color);
+			led_grid_.draw_pixel(idx, color * led_brightness_);
 		}
 	};
 

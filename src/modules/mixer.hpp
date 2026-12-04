@@ -7,12 +7,12 @@ namespace sndbx {
 class Mixer;
 
 template <>
-inline constexpr ModuleDisplayInfo module_info<Mixer>{
-    {"mixer", 0x88FF09},
-    "4 channel mixer",
-    {"gain 1", "gain 2", "gain 3", "gain 4"},
-    {"1", "2", "3", "4"},
-    {"out"}};
+inline constexpr auto module_info<Mixer> =
+    ModuleDisplayInfo{{"mixer", 0x88FF09},
+                      "4 channel mixer",
+                      {"gain 1", "gain 2", "gain 3", "gain 4"},
+                      {"1", "2", "3", "4"},
+                      {"out"}};
 
 class Mixer : public Patchable, public Controllable, public Displayable {
 	constexpr static auto num_channels = 4U;

@@ -8,12 +8,18 @@
 #include "modules/audio_out.hpp"
 #include "modules/envelope.hpp"
 #include "modules/mixer.hpp"
+#include "modules/mult.hpp"
 #include "modules/oscillator.hpp"
+#include "modules/oscilloscope.hpp"
+#include "modules/reverb.hpp"
+#include "modules/vca.hpp"
 #include "modules/vcf.hpp"
 
 namespace sndbx {
-// Modules recognized by the system *add to the end, old saved pa
-using ModuleTypes = nst::type_list<AudioOut, Oscillator, VCF, Envelope, Mixer>;
+// Modules recognized by the system. patches identify module types by their
+// index here
+using ModuleTypes = nst::type_list<AudioOut, Oscillator, VCF, Envelope, VCA,
+                                   Mixer, Mult, Reverb, Oscilloscope>;
 
 // Module types that can be created by the user
 using ModuleBankTypes = ModuleTypes;
@@ -25,6 +31,8 @@ template <class Module> inline constexpr std::size_t max_instances = 16;
 template <> inline constexpr std::size_t max_instances<Oscillator> = 32;
 template <> inline constexpr std::size_t max_instances<Envelope> = 32;
 template <> inline constexpr std::size_t max_instances<Mixer> = 16;
+template <> inline constexpr std::size_t max_instances<Reverb> = 8;
+template <> inline constexpr std::size_t max_instances<Oscilloscope> = 8;
 template <> inline constexpr std::size_t max_instances<AudioOut> = 1;
 } // namespace limits
 

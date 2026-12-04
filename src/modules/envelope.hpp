@@ -8,12 +8,12 @@ namespace sndbx {
 class Envelope;
 
 template <>
-inline constexpr ModuleDisplayInfo module_info<Envelope>{
-    {"envelope", 0xFFFF00},
-    "applies an envelope to the input signal",
-    {"attack", "decay", "sustain", "release"},
-    {"in", "trg"},
-    {"out"}};
+inline constexpr auto module_info<Envelope> =
+    ModuleDisplayInfo{{"envelope", 0xFFFF00},
+                      "applies an envelope to the input signal",
+                      {"attack", "decay", "sustain", "release"},
+                      {"in", "trg"},
+                      {"out"}};
 
 class Envelope : public Patchable,
                  public Controllable,

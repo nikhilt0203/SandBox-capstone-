@@ -67,6 +67,7 @@ class DisplayEngine {
 	                        float normalized_val);
 
 	void draw_modules();
+    void draw_led(std::size_t index, nst::teensy::ColorRGB color);
 
 	[[nodiscard]] const auto &led_grid() const { return led_grid_; }
 	[[nodiscard]] const auto &screen() const { return screen_; }
@@ -90,6 +91,7 @@ class DisplayEngine {
 	std::array<std::optional<DisplayEntry>, limits::grid_size> display_grid_{};
 	Screen screen_;
 	LEDGrid led_grid_;
+    float led_brightness_{0.5};
 };
 
 } // namespace sndbx

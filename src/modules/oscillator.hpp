@@ -8,12 +8,12 @@ namespace sndbx {
 class Oscillator;
 
 template <>
-inline constexpr ModuleDisplayInfo module_info<Oscillator>{
-    {"oscillator", 0x00FF00},
-    "outputs a continous waveform modulated by an fm input",
-    {"coarse", "fine", "fm", "type"},
-    {"in", "fm"},
-    {"out"}};
+inline constexpr auto module_info<Oscillator> =
+    ModuleDisplayInfo{{"oscillator", 0x00FF00},
+                      "outputs a continous waveform modulated by an fm input",
+                      {"coarse", "fine", "fm", "type"},
+                      {"in", "fm"},
+                      {"out"}};
 
 class Oscillator : public Patchable, public Controllable, public Displayable {
 	using Self = Oscillator;

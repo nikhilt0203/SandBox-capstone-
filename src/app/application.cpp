@@ -59,14 +59,14 @@ void process_events() {
 //******************************************************************************
 // App startup
 void app::init() {
-	Serial.begin(115200);
+	// Serial.begin(115200);
 
 	if (!sd_card::init()) {
 		Serial.println("SD card failed.");
 	}
 
 	audio::allocate_blocks();
-	audio::enable_audio_shield(0.5);
+	audio::enable_audio_shield(0.1);
 
 	ui::clear_and_draw<ui::Bitmap>(
 	    display_engine.screen(), logo_bitmap, limits::screen_width_px,
@@ -96,20 +96,26 @@ void draw_module_bank(std::size_t window_start) {
 			return;
 		}
 		const auto bank_idx = (window_start + i) % module_bank.size();
-		display_engine.led_grid().draw_pixel(config::bank_start_idx + i,
-		                                     module_bank[bank_idx].name.color);
+		display_engine.draw_led(config::bank_start_idx + i,
+		                        module_bank[bank_idx].name.color);
 	}
 }
 
-void print_error_msg(Error e) {
+void clear_module_bank() {
+	for (std::size_t i{config::bank_start_idx}; i < limits::grid_size; ++i) {
+		display_engine.draw_led(i, 0);
+	}
+}
+
+void display_error(sndbx::Error e) {
 	const auto msg = [e]() -> std::string_view {
 		switch (e) {
 		case Error::CAPACITY_REACHED:
-			return "No more modules may be added.";
+			return "cannot create more modules.";
 		case Error::MODULE_AUDIO_FAILED:
-			return "Not enough audio memory remaining.";
+			return "audio memory exhausted.";
 		case Error::MODULE_POOL_EXHAUSTED:
-			return "Max for this module type reached.";
+			return "cannot create more of this module.";
 		case Error::LOCATION_OCCUPIED:
 			break;
 		case Error::NONE:
@@ -127,7 +133,7 @@ void print_error_msg(Error e) {
 bool create_module(ModuleType type, ModulePosition pos) {
 	auto result = engine.create_module(type, pos);
 	if (!result) {
-		print_error_msg(result.error());
+		display_error(result.error());
 		return false;
 	}
 	nst::invoke_if<Displayable>(*result, [pos](const auto &module) {
@@ -152,11 +158,20 @@ void draw_all_connections() {
 }
 
 } // namespace
+
+void draw_frame(const Animatable &m) {
+	m.draw(display_engine.screen().current_frame());
+}
+
+// runs after input events are processed
 void App::update() {
 	display_engine.draw_modules();
 
 	if (selection_) {
-		display_engine.display_module(engine, selection_->pos);
+		const auto &selected = selection_->module;
+		selected.holds<Animatable>()
+		    ? draw_frame(selected.get<Animatable>())
+		    : display_engine.display_module(engine, selection_->pos);
 	}
 	if (app_state_ == State::EDIT) {
 		draw_module_bank(bank_window_);
@@ -165,8 +180,11 @@ void App::update() {
 }
 
 void App::rotate_module_bank(std::int8_t amt) {
-	constexpr static auto max = module_bank.size();
-	bank_window_ = (((bank_window_ + amt) % max) + max) % max;
+	constexpr static int max = module_bank.size();
+
+	const int next =
+	    (static_cast<int>(bank_window_) + static_cast<int>(amt) + max) % max;
+	bank_window_ = static_cast<size_t>(next);
 }
 
 void App::select_module(ModuleView module, ModulePosition pos) {
@@ -202,7 +220,7 @@ void reset(TimedAction &action) {
 }
 
 struct : TimedAction {
-	ModulePosition bank_pos;
+	std::size_t bank_index;
 } create_module_action{};
 
 struct : TimedAction {
@@ -225,9 +243,12 @@ bool is_in_module_bank(ModulePosition pos) {
 	return pos.value >= config::bank_start_idx;
 }
 
-void start_create_module_action(ModulePosition bank_pos) {
+void start_create_module_action(ModulePosition bank_pos,
+                                std::size_t bank_start) {
 	start(create_module_action, 0);
-	create_module_action.bank_pos = bank_pos;
+	const auto bank_index = bank_pos.value - config::bank_start_idx;
+	create_module_action.bank_index =
+	    (bank_index + bank_start) % module_bank.size();
 }
 
 // does nothing if action is already started
@@ -278,12 +299,19 @@ void App::handle_patch_modules_action(ModulePosition dst_pos,
 	reset(patch_modules_action);
 }
 
+const ModuleBankEntry &App::bank_entry(ModulePosition bank_pos) {
+	const auto bank_index = bank_pos.value - config::bank_start_idx;
+	return module_bank[(bank_index + bank_window_) % module_bank.size()];
+}
+void draw_module_bank_entry(const ModuleBankEntry &e) {
+	const auto [text, color] = e.name;
+	ui::clear_and_draw<ui::BankDisplayPage>(
+	    display_engine.screen(), text.data(), e.description.data(), color);
+}
+
 void App::handle_create_module_action(ModulePosition new_pos) {
 	Serial.println("handling create action");
-	const auto bank_index =
-	    create_module_action.bank_pos.value - config::bank_start_idx;
-	const auto module_type =
-	    module_bank[(bank_index + bank_window_) % module_bank.size()].type;
+	const auto module_type = module_bank[create_module_action.bank_index].type;
 
 	if (create_module(module_type, new_pos)) {
 		select_module(engine.get_module(new_pos), new_pos);
@@ -308,19 +336,23 @@ void App::handle_keypad_press(KeypadEvent evt) {
 			select_module(module, pos);
 			break;
 		} else {
+			display_engine.screen().clear();
 			reset_selection();
 			break;
 		}
 	}
 	case State::EDIT: {
 		if (is_in_module_bank(pos)) {
-			start_create_module_action(pos);
+			reset_selection();
+			draw_module_bank_entry(bank_entry(pos));
+			start_create_module_action(pos, bank_window_);
 			reset(patch_modules_action);
 			reset(delete_module_action);
 			break;
 		}
 
 		if (module_at_pos) {
+			// does nothing if patch action not already started
 			handle_patch_modules_action(pos, evt.time);
 
 			auto &module = engine.get_module(pos);
@@ -419,8 +451,12 @@ void App::operator()(ButtonEvent evt) {
 	case ButtonEvent::Edge::PRESSED: {
 		switch (evt.button_num) {
 		case config::mode_button_num: {
-			app_state_ =
-			    (app_state_ == State::EDIT) ? State::VIEW : State::EDIT;
+			if (app_state_ == State::EDIT) {
+				app_state_ = State::VIEW;
+				clear_module_bank();
+			} else if (app_state_ == State::VIEW) {
+				app_state_ = State::EDIT;
+			}
 			break;
 		}
 

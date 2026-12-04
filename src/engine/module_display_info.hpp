@@ -48,15 +48,6 @@ inline constexpr ModuleDisplayInfo default_module_info = {
 template <class Module>
 inline constexpr ModuleDisplayInfo module_info = default_module_info;
 
-// template <class Module>
-// inline constexpr auto num_ins = module_info<Module>.in_names.size();
-
-// template <class Module>
-// inline constexpr auto num_outs = module_info<Module>.out_names.size();
-
-// template <class Module>
-// inline constexpr auto num_ctrls = module_info<Module>.ctrl_names.size();
-
 } // namespace sndbx
 
 #endif

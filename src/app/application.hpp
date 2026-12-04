@@ -15,18 +15,18 @@ void loop();
 
 namespace sndbx {
 
-// interpret user input events
 class App {
   public:
-	void update();
-
 	void operator()(KeypadEvent evt);
 	void operator()(KnobEvent evt);
 	void operator()(ButtonEvent evt);
+	void update();
 
   private:
 	enum class State { EDIT, VIEW } app_state_;
-	std::size_t bank_window_{};
+	std::size_t
+	    bank_window_{}; // the index into the module bank that should be
+	                    // displayed in the bottom left corner. bank can rotate
 	struct ModuleSelection {
 		ModuleView module;
 		ModulePosition pos;
@@ -48,8 +48,12 @@ class App {
 	void delete_module(ModulePosition pos);
 
 	void handle_create_module_action(ModulePosition new_pos);
-	void handle_patch_modules_action(ModulePosition dst_pos, std::uint32_t evt_time);
-    void handle_delete_module_action(ModulePosition pos, std::uint32_t evt_time);
+	void handle_patch_modules_action(ModulePosition dst_pos,
+	                                 std::uint32_t evt_time);
+	void handle_delete_module_action(ModulePosition pos,
+	                                 std::uint32_t evt_time);
+
+	const ModuleBankEntry &bank_entry(ModulePosition bank_pos);
 };
 
 } // namespace sndbx

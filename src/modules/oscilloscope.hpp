@@ -1,5 +1,5 @@
-#ifndef SANDBOX_AUDIO_OUT_HPP_
-#define SANDBOX_AUDIO_OUT_HPP_
+#ifndef SANDBOX_OSCILLOSCOPE_HPP_
+#define SANDBOX_OSCILLOSCOPE_HPP_
 
 #include "engine/module_lib.hpp"
 #include "ui/screen_elements.hpp"
@@ -21,7 +21,7 @@ template <std::size_t N> class AudioBuffer : public AudioStream {
 		}
 
 		for (std::size_t i{}; i < AUDIO_BLOCK_SAMPLES; ++i) {
-			if (index < buffer_.) {
+			if (index_ < buffer_.size()) {
 				buffer_[index_++] = block->data[i] / 32767.0f;
 			}
 		}
@@ -44,7 +44,7 @@ template <std::size_t N> class AudioBuffer : public AudioStream {
 class Oscilloscope;
 
 template <>
-inline constexpr ModuleDisplayInfo module_info<Oscilloscope>{
+inline constexpr auto module_info<Oscilloscope> = ModuleDisplayInfo{
     {"scope", 0x00FFFF}, "displays the input signal", {}, {}, {}};
 
 class Oscilloscope : public Patchable, public Displayable, public Animatable {

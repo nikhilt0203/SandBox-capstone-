@@ -65,6 +65,9 @@ class Engine {
 
 	auto &get_module(ModulePosition pos) { return module_map_[pos]; }
 
+	bool is_input_open(ModulePosition pos, std::uint8_t input_idx);
+	bool is_output_open(ModulePosition pos, std::uint8_t output_idx);
+
   private:
 	AudioGraph audio_graph_;
 	ModuleMap<ModuleView, limits::max_modules> module_map_{};

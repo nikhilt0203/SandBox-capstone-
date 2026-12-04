@@ -8,7 +8,7 @@ namespace sndbx {
 class AudioOut;
 
 template <>
-inline constexpr ModuleDisplayInfo module_info<AudioOut>{
+inline constexpr auto module_info<AudioOut> = ModuleDisplayInfo{
     {"audio out", 0x0000FF}, "sends to the audio output", {"gain"}, {"in"}, {}};
 
 class AudioOut : public Patchable,

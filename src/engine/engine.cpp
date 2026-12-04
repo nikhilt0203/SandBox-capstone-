@@ -111,7 +111,7 @@ bool Engine::connect(ModulePosition src_pos, std::uint8_t output_idx,
 	              output_idx, dst_pos.value, input_idx);
 	assert(module_map_.is_occupied(src_pos) &&
 	       module_map_.is_occupied(dst_pos));
-           
+
 	if (src_pos == dst_pos) {
 		return false;
 	}
@@ -270,6 +270,42 @@ bool Engine::save_patch(std::string_view name) {
 	}
 
 	patch_file.write(buffer.data(), buffer.size());
+	return true;
+}
+
+bool Engine::is_input_open(ModulePosition pos, std::uint8_t input_idx) {
+	const auto &module = module_map_[pos];
+	if (!module.holds<Patchable>()) {
+		return false;
+	}
+
+	if (input_idx >= module.get<Patchable>().num_ins()) {
+		return false;
+	}
+
+	for (const auto &c : connections_) {
+		if (c.dst_pos == pos && c.input_idx == input_idx) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool Engine::is_output_open(ModulePosition pos, std::uint8_t output_idx) {
+	const auto &module = module_map_[pos];
+	if (!module.holds<Patchable>()) {
+		return false;
+	}
+
+	if (output_idx >= module.get<Patchable>().num_outs()) {
+		return false;
+	}
+
+	for (const auto &c : connections_) {
+		if (c.src_pos == pos && c.output_idx == output_idx) {
+			return false;
+		}
+	}
 	return true;
 }
 
