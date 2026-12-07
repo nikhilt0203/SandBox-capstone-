@@ -9,13 +9,17 @@ class Oscillator;
 
 template <>
 inline constexpr auto module_info<Oscillator> =
-    ModuleDisplayInfo{{"oscillator", 0x00FF00},
+    ModuleDisplayInfo{"oscillator",
                       "outputs a continous waveform modulated by an fm input",
-                      {"coarse", "fine", "fm", "type"},
-                      {"in", "fm"},
-                      {"out"}};
+                      {"coarse", "fine", "fm", "wave"},
+                      {"fm", "wv"},
+                      {"out"},
+                      0x00FF00};
 
-class Oscillator : public Patchable, public Controllable, public Displayable {
+class Oscillator : public Patchable,
+                   public Controllable,
+                   public Displayable,
+                   public Serializable {
 	using Self = Oscillator;
 
   public:
@@ -36,13 +40,24 @@ class Oscillator : public Patchable, public Controllable, public Displayable {
 
 	void trigger(AudioEdge e);
 
+	void serialize(File &file) const {
+		save_params(file, frequency_, fine_tune_offset_, fm_depth_,
+		            waveform_idx_);
+	}
+
+	void deserialize(File &file) {
+		load_params(file, frequency_, fine_tune_offset_, fm_depth_,
+		            waveform_idx_);
+		update_frequency();
+		update_fm_depth();
+		update_waveform();
+	}
+
   protected:
 	void init_synth();
 	void update_frequency();
 	void update_fm_depth();
 	void update_waveform();
-
-	using fm_coeff = nst::ratio<25, 100>;
 
 	constexpr static auto coarse_ctrl =
 	    ModuleControl{curves::frequency_curve, &Self::update_frequency};
@@ -50,8 +65,8 @@ class Oscillator : public Patchable, public Controllable, public Displayable {
 	constexpr static auto fine_ctrl =
 	    ModuleControl{curves::linear<int>, &Self::update_frequency};
 
-	constexpr static auto fm_ctrl =
-	    ModuleControl{curves::linear<float, fm_coeff>, &Self::update_fm_depth};
+	constexpr static auto fm_ctrl = ModuleControl{
+	    curves::linear<float, nst::percent<25>>, &Self::update_fm_depth};
 
 	constexpr static auto waveform_ctrl =
 	    ModuleControl{curves::linear<int>, &Self::update_waveform};

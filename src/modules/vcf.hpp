@@ -9,11 +9,12 @@ class VCF;
 
 template <>
 inline constexpr auto module_info<VCF> =
-    ModuleDisplayInfo{{"vcf", 0xFF00FF},
+    ModuleDisplayInfo{"vcf",
                       "applies a filter to the input signal.",
                       {"cutoff", "reso", "fm", "mode"},
                       {"in", "fm"},
-                      {"out"}};
+                      {"out"},
+                      0xFF00FF};
 
 class VCF : public Patchable, public Controllable, public Displayable {
   public:

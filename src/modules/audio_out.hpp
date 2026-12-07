@@ -9,7 +9,7 @@ class AudioOut;
 
 template <>
 inline constexpr auto module_info<AudioOut> = ModuleDisplayInfo{
-    {"audio out", 0x0000FF}, "sends to the audio output", {"gain"}, {"in"}, {}};
+    "audio out", "sends to the audio output", {"gain"}, {"in"}, {}, 0x0000FF};
 
 class AudioOut : public Patchable,
                  public Controllable,
@@ -26,12 +26,11 @@ class AudioOut : public Patchable,
 
 	const ModuleDisplayInfo &display_info() const override;
 
-	void serialize(SerializationBuffer &sb) const override {
-		save_params(sb, gain_);
-	}
+	void serialize(File &file) const override { save_params(file, gain_); }
 
-	void deserialize(SerializationBuffer &sb) override {
-		load_params(sb, gain_);
+	void deserialize(File &file) override {
+		load_params(file, gain_);
+		update_gain();
 	}
 
   private:

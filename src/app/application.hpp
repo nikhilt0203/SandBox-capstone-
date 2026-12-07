@@ -23,7 +23,7 @@ class App {
 	void update();
 
   private:
-	enum class State { EDIT, VIEW } app_state_;
+	enum class State { EDIT, VIEW, KEYBOARD_INPUT } app_state_;
 	std::size_t
 	    bank_window_{}; // the index into the module bank that should be
 	                    // displayed in the bottom left corner. bank can rotate
@@ -33,6 +33,7 @@ class App {
 	};
 	std::optional<ModuleSelection> selection_{};
 	std::optional<ModuleView> displaying_module_{};
+	nst::inplace_string<24> keyboard_input_buffer_{};
 	bool selection_locked_{};
 
 	void handle_keypad_press(KeypadEvent evt);
@@ -44,8 +45,6 @@ class App {
 	void rotate_module_bank(std::int8_t amt);
 
 	void display_module_bank();
-
-	void delete_module(ModulePosition pos);
 
 	void handle_create_module_action(ModulePosition new_pos);
 	void handle_patch_modules_action(ModulePosition dst_pos,

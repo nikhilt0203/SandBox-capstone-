@@ -12,17 +12,21 @@
 #include "modules/oscillator.hpp"
 #include "modules/oscilloscope.hpp"
 #include "modules/reverb.hpp"
+#include "modules/sequencer.hpp"
 #include "modules/vca.hpp"
 #include "modules/vcf.hpp"
 
 namespace sndbx {
 // Modules recognized by the system. patches identify module types by their
 // index here
-using ModuleTypes = nst::type_list<AudioOut, Oscillator, VCF, Envelope, VCA,
-                                   Mixer, Mult, Reverb, Oscilloscope>;
+using ModuleTypes =
+    nst::type_list<AudioOut, Oscillator, VCF, Envelope, VCA, Mixer, Mult,
+                   Reverb, Sequencer, Oscilloscope, SequencerStep>;
 
 // Module types that can be created by the user
-using ModuleBankTypes = ModuleTypes;
+using ModuleBankTypes =
+    nst::type_list<AudioOut, Oscillator, VCF, Envelope, VCA, Mixer, Mult,
+                   Reverb, Sequencer, Oscilloscope>;
 
 namespace limits {
 // Max instances per module, default 16
@@ -34,6 +38,8 @@ template <> inline constexpr std::size_t max_instances<Mixer> = 16;
 template <> inline constexpr std::size_t max_instances<Reverb> = 8;
 template <> inline constexpr std::size_t max_instances<Oscilloscope> = 8;
 template <> inline constexpr std::size_t max_instances<AudioOut> = 1;
+template <> inline constexpr std::size_t max_instances<Sequencer> = 5;
+template <> inline constexpr std::size_t max_instances<SequencerStep> = 54;
 } // namespace limits
 
 // An integer ID for each module type in the ModuleTypes type list

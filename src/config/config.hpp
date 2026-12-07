@@ -14,9 +14,9 @@ inline constexpr auto max_out_ports = 8U;
 inline constexpr auto max_module_ctrls = 4U;
 inline constexpr auto max_ctrl_name_len = 8U;
 inline constexpr auto max_port_name_len = 3U;
+inline constexpr auto max_steps_per_sequencer = 32U;
 
-inline constexpr auto max_file_line_len = 72U;
-inline constexpr auto max_lines_in_file = 128U;
+inline constexpr auto max_file_line_len = 64U;
 inline constexpr auto max_files_in_directory = 128U;
 inline constexpr auto max_filename_len = 32U;
 inline constexpr auto max_module_name_len = 13U;

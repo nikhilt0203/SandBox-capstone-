@@ -71,6 +71,10 @@ bool Engine::has_module(ModulePosition pos) {
 	return module_map_.is_occupied(pos);
 }
 
+ModuleType Engine::get_module_type(ModulePosition pos) {
+	return module_map_.get_module_type(pos);
+}
+
 auto Engine::create_module(ModuleType type, ModulePosition pos)
     -> nst::expected<ModuleView, Error> {
 	if (module_map_.is_full()) {
@@ -81,8 +85,21 @@ auto Engine::create_module(ModuleType type, ModulePosition pos)
 		return Error::LOCATION_OCCUPIED;
 	}
 
-	if (!create_module_impl(type, pos, ModuleTypes::index_sequence{})) {
-		return Error::MODULE_POOL_EXHAUSTED;
+	switch (type.value) {
+	case module_type<Sequencer>.value: {
+		auto seq = create_module<Sequencer>(pos);
+		if (!seq) {
+			return Error::MODULE_POOL_EXHAUSTED;
+		}
+		sequencer_data_.emplace_back(seq, pos);
+		break;
+	}
+	default: {
+		if (!create_module_impl(type, pos, ModuleTypes::index_sequence{})) {
+			return Error::MODULE_POOL_EXHAUSTED;
+		}
+		break;
+	}
 	}
 	// link to audio graph if module is Patchable, delete module if failure
 	auto &new_module = module_map_[pos];
@@ -95,8 +112,19 @@ auto Engine::create_module(ModuleType type, ModulePosition pos)
 }
 
 void Engine::delete_module(ModulePosition pos) {
+	if (module_map_.get_module_type(pos) == module_type<Sequencer>) {
+		auto it = std::find_if(
+		    sequencer_data_.begin(), sequencer_data_.end(),
+		    [pos](const auto &data) { return data.parent_pos == pos; });
+		assert(it != sequencer_data_.end());
+
+		for (const auto [_, pos] : it->steps) {
+			module_map_.remove(pos, module_pools::release);
+		}
+		sequencer_data_.erase(it);
+	}
+
 	module_map_.remove(pos, module_pools::release);
-	// remove all associated connections
 	connections_.erase(std::remove_if(connections_.begin(), connections_.end(),
 	                                  [pos](const auto &c) {
 		                                  return c.src_pos == pos ||
@@ -239,50 +267,14 @@ bool Engine::connection_exists(ModulePosition src_pos, std::uint8_t output_idx,
 	return false;
 }
 
-bool Engine::save_patch(std::string_view name) {
-	auto patch_file = SD.open(name.data(), FILE_WRITE);
-	if (!patch_file) {
-		return false;
-	}
-
-	SerializationBuffer buffer{};
-
-	patch_file.println("modules:");
-	for (std::size_t i{}; i < limits::grid_size; ++i) {
-		const auto pos = ModulePosition{i};
-		if (!module_map_.is_occupied(pos)) {
-			continue;
-		}
-
-		nst::invoke_if<Serializable>(
-		    module_map_[pos],
-		    [&buffer](const auto &module) { module.serialize(buffer); });
-		patch_file.print('\n');
-	}
-
-	patch_file.println("connections:");
-
-	for (const auto &c : connections_) {
-		buffer.write((std::byte)c.src_pos.value);
-		buffer.write((std::byte)c.dst_pos.value);
-		buffer.write((std::byte)c.input_idx);
-		buffer.write((std::byte)c.output_idx);
-	}
-
-	patch_file.write(buffer.data(), buffer.size());
-	return true;
-}
-
 bool Engine::is_input_open(ModulePosition pos, std::uint8_t input_idx) {
 	const auto &module = module_map_[pos];
 	if (!module.holds<Patchable>()) {
 		return false;
 	}
-
 	if (input_idx >= module.get<Patchable>().num_ins()) {
 		return false;
 	}
-
 	for (const auto &c : connections_) {
 		if (c.dst_pos == pos && c.input_idx == input_idx) {
 			return false;
@@ -296,17 +288,74 @@ bool Engine::is_output_open(ModulePosition pos, std::uint8_t output_idx) {
 	if (!module.holds<Patchable>()) {
 		return false;
 	}
-
 	if (output_idx >= module.get<Patchable>().num_outs()) {
 		return false;
 	}
-
 	for (const auto &c : connections_) {
 		if (c.src_pos == pos && c.output_idx == output_idx) {
 			return false;
 		}
 	}
 	return true;
+}
+
+SequencerData *Engine::get_sequencer(ModulePosition parent_pos) {
+	return std::find_if(sequencer_data_.begin(), sequencer_data_.end(),
+	                    [parent_pos](const auto &data) {
+		                    return data.parent_pos == parent_pos;
+	                    });
+}
+
+auto Engine::remove_sequencer_step(ModulePosition parent_pos)
+    -> std::optional<ModulePosition> {
+	auto seq_data = get_sequencer(parent_pos);
+	assert(seq_data);
+
+	auto &steps = seq_data->steps;
+	if (steps.is_empty()) {
+		return std::nullopt;
+	}
+	const auto step = seq_data->steps.pop();
+	delete_module(step.pos);
+
+	seq_data->sequencer->remove_step();
+	return step.pos;
+}
+
+auto Engine::add_sequencer_step(ModulePosition parent_pos)
+    -> std::optional<ModulePosition> {
+	auto seq_data = get_sequencer(parent_pos);
+	assert(seq_data);
+
+	auto &steps = seq_data->steps;
+	if (steps.is_full()) {
+		return std::nullopt;
+	}
+
+	const auto last_pos = steps.is_empty() ? parent_pos : steps.back().pos;
+	const auto new_pos =
+	    ModulePosition{last_pos.value + static_cast<std::uint8_t>(1)};
+
+	if (module_map_.is_occupied(new_pos) ||
+	    new_pos.value >= config::bank_start_idx) {
+		return std::nullopt;
+	}
+	auto step = create_module<SequencerStep>(new_pos);
+	if (!step) {
+		return std::nullopt;
+	}
+	seq_data->sequencer->add_step(step);
+	steps.push_back(SequencerStepData{step, new_pos});
+	return new_pos;
+}
+
+const SequencerData &Engine::sequencer_data(ModulePosition parent_pos) const {
+	for (const auto &data : sequencer_data_) {
+		if (data.parent_pos == parent_pos) {
+			return data;
+		}
+	}
+	nst::unreachable();
 }
 
 } // namespace sndbx

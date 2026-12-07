@@ -13,40 +13,33 @@
 
 namespace sndbx {
 
-using ModulePortName = nst::inplace_string<limits::max_port_name_len>;
-using ModuleControlName = nst::inplace_string<limits::max_ctrl_name_len>;
-
-using ModulePortNames = std::array<ModulePortName, limits::max_in_ports>;
-
-using ModuleControlNames =
-    std::array<ModuleControlName, limits::max_module_ctrls>;
-
-struct ModuleName {
-	nst::inplace_string<limits::max_module_name_len> text;
-	nst::teensy::ColorRGB color;
-};
-
-using ModuleDescription = nst::inplace_string<limits::max_module_desc_len>;
+using ModulePortNames = std::array<const char *, limits::max_in_ports>;
+using ModuleControlNames = std::array<const char *, limits::max_module_ctrls>;
 
 struct ModuleDisplayInfo {
 	ModulePortNames in_names;
 	ModulePortNames out_names;
 	ModuleControlNames ctrl_names;
-	ModuleName name;
-	ModuleDescription description;
+	const char *name;
+	const char *description;
+	nst::teensy::ColorRGB color;
 
-	constexpr ModuleDisplayInfo(ModuleName name, ModuleDescription desc,
+	constexpr ModuleDisplayInfo(const char *name, const char *desc,
 	                            ModuleControlNames ctrls, ModulePortNames ins,
-	                            ModulePortNames outs)
+	                            ModulePortNames outs,
+	                            nst::teensy::ColorRGB color)
 	    : in_names{ins}, out_names{outs}, ctrl_names{ctrls}, name{name},
-	      description{desc} {}
+	      description{desc}, color{color} {}
 };
 
 inline constexpr ModuleDisplayInfo default_module_info = {
-    {"unnamed", 0xFFFFFF}, "no description", {}, {}, {}};
+    "unnamed", "no description", {}, {}, {}, 0xFFFFFF};
 
 template <class Module>
 inline constexpr ModuleDisplayInfo module_info = default_module_info;
+
+template <class Module>
+inline constexpr auto module_color = module_info<Module>.color;
 
 } // namespace sndbx
 

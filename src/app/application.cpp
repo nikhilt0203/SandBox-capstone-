@@ -1,6 +1,8 @@
 #include "application.hpp"
 
 #include <algorithm>
+#include <charconv>
+#include <cstring>
 
 #include <nst/inplace_vector.hpp>
 #include <nst/teensy/rotary_encoder.hpp>
@@ -37,7 +39,7 @@ static DisplayEngine display_engine{keypad.multitrellis()};
 //******************************************************************************
 
 // Push any input events into the queue
-void update_input_devices() {
+static void update_input_devices() {
 	keypad.poll();
 	for (auto &knob : knobs) {
 		knob.poll(event_queue);
@@ -48,7 +50,7 @@ void update_input_devices() {
 }
 
 // Empty the queue and give events to the app
-void process_events() {
+static void process_events() {
 	while (!event_queue.is_empty()) {
 		std::visit(application, event_queue.pop());
 	}
@@ -82,32 +84,8 @@ void app::loop() {
 //******************************************************************************
 
 namespace {
-// Give the display engine the initial values of a Controllable module's params
-void populate_ctrl_vals(Controllable &c, ModulePosition pos) {
-	for (std::size_t i{}; i < c.num_controls(); ++i) {
-		const ControlChange dummy{i, 0};
-		display_engine.update_module_ctrl(pos, i, c.change_control(dummy));
-	}
-}
 
-void draw_module_bank(std::size_t window_start) {
-	for (std::size_t i{}; i < limits::grid_cols; ++i) {
-		if (i >= module_bank.size()) {
-			return;
-		}
-		const auto bank_idx = (window_start + i) % module_bank.size();
-		display_engine.draw_led(config::bank_start_idx + i,
-		                        module_bank[bank_idx].name.color);
-	}
-}
-
-void clear_module_bank() {
-	for (std::size_t i{config::bank_start_idx}; i < limits::grid_size; ++i) {
-		display_engine.draw_led(i, 0);
-	}
-}
-
-void display_error(sndbx::Error e) {
+static void display_error(sndbx::Error e) {
 	const auto msg = [e]() -> std::string_view {
 		switch (e) {
 		case Error::CAPACITY_REACHED:
@@ -130,7 +108,14 @@ void display_error(sndbx::Error e) {
 	}
 }
 
-bool create_module(ModuleType type, ModulePosition pos) {
+static void populate_ctrl_vals(Controllable &module, ModulePosition pos) {
+	for (std::size_t i{}; i < module.num_controls(); ++i) {
+		const ControlChange dummy{i, 0};
+		display_engine.update_module_ctrl(pos, i, module.change_control(dummy));
+	}
+}
+
+static bool create_module(ModuleType type, ModulePosition pos) {
 	auto result = engine.create_module(type, pos);
 	if (!result) {
 		display_error(result.error());
@@ -139,12 +124,28 @@ bool create_module(ModuleType type, ModulePosition pos) {
 	nst::invoke_if<Displayable>(*result, [pos](const auto &module) {
 		display_engine.add_module(module, pos);
 	});
-	nst::invoke_if<Controllable>(
-	    *result, [pos](auto &module) { populate_ctrl_vals(module, pos); });
+	nst::invoke_if<Controllable>(*result, [pos](auto &module) {
+		// initialize control values
+		populate_ctrl_vals(module, pos);
+	});
 	return true;
 }
 
-void draw_all_connections() {
+static void delete_module(ModulePosition pos) {
+	if (engine.get_module_type(pos) == module_type<Sequencer>) {
+		for (const auto [_, pos] : engine.sequencer_data(pos).steps) {
+			display_engine.reset(pos);
+		}
+	}
+	engine.delete_module(pos);
+	display_engine.reset(pos);
+}
+
+static void draw_frame(const Animatable &m) {
+	m.draw(display_engine.screen().current_frame());
+}
+
+static void draw_all_connections() {
 	for (const auto &c : engine.connections()) {
 		const auto src_pos = c.src_pos;
 
@@ -157,31 +158,317 @@ void draw_all_connections() {
 	}
 }
 
-} // namespace
-
-void draw_frame(const Animatable &m) {
-	m.draw(display_engine.screen().current_frame());
+static void draw_module_bank(std::size_t window_start) {
+	for (std::size_t i{}; i < limits::grid_cols; ++i) {
+		if (i >= module_bank.size()) {
+			return;
+		}
+		const auto bank_idx = (window_start + i) % module_bank.size();
+		display_engine.draw_led(config::bank_start_idx + i,
+		                        module_bank[bank_idx].color);
+	}
 }
+
+static void clear_module_bank() {
+	for (std::size_t i{config::bank_start_idx}; i < limits::grid_size; ++i) {
+		display_engine.draw_led(i, 0);
+	}
+}
+
+static void draw_module_bank_entry(const ModuleBankEntry &e) {
+	ui::clear_and_draw<ui::BankDisplayPage>(display_engine.screen(), e.name,
+	                                        e.description, e.color);
+}
+
+static void draw_keyboard() {
+	using namespace nst::teensy;
+	constexpr static auto key_color = ColorRGB{0x000606};
+	constexpr static auto lighter_key_color = ColorRGB{0x008888};
+	constexpr static auto number_key_color = ColorRGB{0x080808};
+	constexpr static auto backspc_key_color = ColorRGB{0x060626};
+	constexpr static auto enter_key_color = ColorRGB{0x008F00};
+	constexpr static auto esc_key_color = ColorRGB{0x8F0000};
+
+	constexpr static auto num_keys = 40U;
+	for (std::size_t key{}; key < num_keys; ++key) {
+		const auto color = [key]() {
+			if (key >= 26 && key < 37) {
+				return number_key_color;
+			}
+			switch (key) {
+			case 37:
+				return backspc_key_color;
+			case 38:
+				return enter_key_color;
+			case 39:
+				return esc_key_color;
+			}
+			return (key % 2 == 0) ? lighter_key_color : key_color;
+		}();
+
+		display_engine.draw_led(limits::grid_cols * 2 + key, color);
+	}
+}
+
+static bool is_in_module_grid(ModulePosition pos) {
+	return pos.value < config::bank_start_idx;
+}
+
+static bool is_in_module_bank(ModulePosition pos) {
+	return pos.value >= config::bank_start_idx;
+}
+
+static auto key_num_to_pos(std::uint16_t key_num) {
+	return ModulePosition{static_cast<std::uint8_t>(key_num)};
+}
+
+// for all modules, call f with their position
+template <typename Func> void for_all_modules(Func &&f) {
+	for (std::uint8_t i{}; i < limits::grid_size; ++i) {
+		const auto pos = ModulePosition{i};
+		if (engine.has_module(pos)) {
+			std::forward<Func>(f)(pos);
+		}
+	}
+}
+
+static void load_modules(File &patch_file) {
+	ModulePosition pos{};
+	ModulePosition sequencer_pos{};
+
+	char line[limits::max_file_line_len + 1];
+	while (patch_file.available()) {
+		const auto len =
+		    patch_file.readBytesUntil('\n', line, sizeof(line) - 1);
+		if (len == 0) {
+			continue;
+		}
+		line[len] = '\0';
+		if (line[0] == '\0') {
+			continue;
+		}
+		if (strncmp(line, "connections:", 12) == 0) {
+			break;
+		}
+
+		std::uint8_t value{};
+		if (strncmp(line, "pos:", 4) == 0) {
+			std::from_chars(line + 5, line + len, value);
+			pos = ModulePosition{value};
+			continue;
+		}
+
+		if (strncmp(line, "type:", 5) == 0) {
+			// pos is set if "type" is reached
+			std::from_chars(line + 6, line + len, value);
+			const auto type = ModuleType{value};
+
+			if (create_module(type, pos)) {
+				auto &m = engine.get_module(pos);
+
+				nst::invoke_if<Serializable>(m, [&patch_file](auto &module) {
+					module.deserialize(patch_file);
+				});
+
+				nst::invoke_if<Controllable>(m, [pos](auto &module) {
+					populate_ctrl_vals(module, pos);
+				});
+				if (type == module_type<Sequencer>) {
+					sequencer_pos = pos;
+				}
+			}
+		}
+		// if (strncmp(line, "steps:", 6) == 0) {
+		// 	std::from_chars(line + 6, line + len, value);
+		// 	for (std::uint8_t n{}; n < value; ++n) {
+		//         change_sequencer_length(sequencer_pos, 1);
+		//     }
+		// }
+	}
+}
+
+static void load_connections(File &patch_file) {
+	// store fields for engine.connect()
+	ModuleConnection c{};
+
+	char line[limits::max_file_line_len + 1];
+	while (patch_file.available()) {
+		const auto len =
+		    patch_file.readBytesUntil('\n', line, sizeof(line) - 1);
+		if (len == 0) {
+			continue;
+		}
+		line[len] = '\0';
+		if (line[0] == '\0') {
+			continue;
+		}
+		if (strncmp(line, "end", 3) == 0) {
+			break;
+		}
+
+		std::uint8_t value{};
+		if (strncmp(line, "src:", 4) == 0) {
+			std::from_chars(line + 5, line + len, value);
+			c.src_pos = ModulePosition{value};
+			continue;
+		}
+		if (strncmp(line, "dst:", 4) == 0) {
+			std::from_chars(line + 5, line + len, value);
+			c.dst_pos = ModulePosition{value};
+			continue;
+		}
+		if (strncmp(line, "in:", 3) == 0) {
+			std::from_chars(line + 4, line + len, value);
+			c.input_idx = value;
+			continue;
+		}
+		if (strncmp(line, "out:", 4) == 0) {
+			std::from_chars(line + 5, line + len, value);
+			c.output_idx = value;
+			// connect once we have all the fields
+			engine.connect(c.src_pos, c.output_idx, c.dst_pos, c.input_idx);
+		}
+	};
+}
+
+static bool save_patch(const char *path) {
+	SD.remove(path);
+	auto file = SD.open(path, FILE_WRITE);
+	if (!file) {
+		return false;
+	}
+
+	file.println("modules:");
+
+	for_all_modules([&file](ModulePosition pos) {
+		const auto type = engine.get_module_type(pos);
+		// header
+		file.printf("pos: %d\n", pos.value);
+		file.printf("type: %d\n", type.value);
+
+		if (type == module_type<Sequencer>) {
+			file.printf("steps: %d\n", engine.sequencer_data(pos).steps.size());
+		}
+
+		// per-module data
+		if (auto module = engine.get_module(pos).get_if<Serializable>()) {
+			module->serialize(file);
+		}
+
+		file.print('\n');
+	});
+
+	file.println("connections:");
+
+	for (const auto &c : engine.connections()) {
+		file.printf("src: %d\n", c.src_pos.value);
+		file.printf("dst: %d\n", c.dst_pos.value);
+		file.printf("in: %d\n", c.input_idx);
+		file.printf("out: %d\n", c.output_idx);
+		file.print('\n');
+	}
+	file.println('\0');
+	return true;
+}
+
+static void load_patch(const char *path) {
+	auto patch_file = SD.open(path, FILE_READ);
+	if (!patch_file) {
+		return;
+	}
+	for_all_modules([](auto pos) { delete_module(pos); });
+	display_engine.led_grid().clear();
+
+	load_modules(patch_file);
+	load_connections(patch_file);
+	draw_all_connections();
+}
+
+// Store data related to certain user actions
+struct TimedAction {
+	std::uint32_t time_started{};
+	bool is_started{};
+};
+
+static void start(TimedAction &action, std::uint32_t time) {
+	action.time_started = time;
+	action.is_started = true;
+}
+
+static void reset(TimedAction &action) {
+	action.is_started = false;
+	action.time_started = 0;
+}
+
+static struct : TimedAction {
+	std::size_t bank_index;
+} create_module_action{};
+
+static struct : TimedAction {
+	ModulePosition src_pos;
+	bool timeout(std::uint32_t now_ms) { return now_ms - time_started > 1500; }
+} patch_modules_action{};
+
+static struct : TimedAction {
+	ModulePosition pos;
+	bool time_reached(std::uint32_t now_ms) {
+		return now_ms - time_started > 1500;
+	}
+} delete_module_action{};
+
+static void start_create_module_action(ModulePosition bank_pos,
+                                       std::size_t bank_start) {
+	start(create_module_action, 0);
+	const auto bank_index = bank_pos.value - config::bank_start_idx;
+	create_module_action.bank_index =
+	    (bank_index + bank_start) % module_bank.size();
+}
+
+// does nothing if action is already started
+static void start_patch_modules_action(ModulePosition src_pos,
+                                       std::uint32_t time) {
+	if (patch_modules_action.is_started) {
+		return;
+	}
+	start(patch_modules_action, time);
+	patch_modules_action.src_pos = src_pos;
+}
+
+static void start_delete_module_action(ModulePosition delete_pos,
+                                       std::uint32_t time) {
+	start(delete_module_action, time);
+	delete_module_action.pos = delete_pos;
+}
+
+} // namespace
 
 // runs after input events are processed
 void App::update() {
-	display_engine.draw_modules();
+	if (app_state_ == State::KEYBOARD_INPUT) {
 
-	if (selection_) {
-		const auto &selected = selection_->module;
-		selected.holds<Animatable>()
-		    ? draw_frame(selected.get<Animatable>())
-		    : display_engine.display_module(engine, selection_->pos);
+	} else {
+		display_engine.draw_modules();
+		if (selection_) {
+			const auto &selected = selection_->module;
+			selected.holds<Animatable>()
+			    ? draw_frame(selected.get<Animatable>())
+			    : display_engine.display_module(engine, selection_->pos);
+		}
+		if (app_state_ == State::EDIT) {
+			draw_module_bank(bank_window_);
+		}
 	}
-	if (app_state_ == State::EDIT) {
-		draw_module_bank(bank_window_);
-	}
+
 	display_engine.render_frame();
+}
+
+const ModuleBankEntry &App::bank_entry(ModulePosition bank_pos) {
+	const auto bank_index = bank_pos.value - config::bank_start_idx;
+	return module_bank[(bank_index + bank_window_) % module_bank.size()];
 }
 
 void App::rotate_module_bank(std::int8_t amt) {
 	constexpr static int max = module_bank.size();
-
 	const int next =
 	    (static_cast<int>(bank_window_) + static_cast<int>(amt) + max) % max;
 	bank_window_ = static_cast<size_t>(next);
@@ -198,81 +485,6 @@ void App::reset_selection() {
 		selection_.reset();
 	}
 }
-
-void App::delete_module(ModulePosition pos) {
-	engine.delete_module(pos);
-	display_engine.reset(pos);
-}
-
-struct TimedAction {
-	std::uint32_t time_started{};
-	bool is_started{};
-};
-
-void start(TimedAction &action, std::uint32_t time) {
-	action.time_started = time;
-	action.is_started = true;
-}
-
-void reset(TimedAction &action) {
-	action.is_started = false;
-	action.time_started = 0;
-}
-
-struct : TimedAction {
-	std::size_t bank_index;
-} create_module_action{};
-
-struct : TimedAction {
-	ModulePosition src_pos;
-	bool timeout(std::uint32_t now_ms) { return now_ms - time_started > 1500; }
-} patch_modules_action{};
-
-struct : TimedAction {
-	ModulePosition pos;
-	bool time_reached(std::uint32_t now_ms) {
-		return now_ms - time_started > 1500;
-	}
-} delete_module_action{};
-
-bool is_in_module_grid(ModulePosition pos) {
-	return pos.value < config::bank_start_idx;
-}
-
-bool is_in_module_bank(ModulePosition pos) {
-	return pos.value >= config::bank_start_idx;
-}
-
-void start_create_module_action(ModulePosition bank_pos,
-                                std::size_t bank_start) {
-	start(create_module_action, 0);
-	const auto bank_index = bank_pos.value - config::bank_start_idx;
-	create_module_action.bank_index =
-	    (bank_index + bank_start) % module_bank.size();
-}
-
-// does nothing if action is already started
-void start_patch_modules_action(ModulePosition src_pos, std::uint32_t time) {
-	if (patch_modules_action.is_started) {
-		return;
-	}
-	start(patch_modules_action, time);
-	patch_modules_action.src_pos = src_pos;
-}
-
-void start_delete_module_action(ModulePosition delete_pos, std::uint32_t time) {
-	start(delete_module_action, time);
-	delete_module_action.pos = delete_pos;
-}
-
-class DefaultModuleDisplay : public Displayable {
-  public:
-	const ModuleDisplayInfo &display_info() const override {
-		return default_module_info;
-	}
-};
-
-static DefaultModuleDisplay default_displayable;
 
 void App::handle_patch_modules_action(ModulePosition dst_pos,
                                       std::uint32_t evt_time) {
@@ -299,14 +511,26 @@ void App::handle_patch_modules_action(ModulePosition dst_pos,
 	reset(patch_modules_action);
 }
 
-const ModuleBankEntry &App::bank_entry(ModulePosition bank_pos) {
-	const auto bank_index = bank_pos.value - config::bank_start_idx;
-	return module_bank[(bank_index + bank_window_) % module_bank.size()];
-}
-void draw_module_bank_entry(const ModuleBankEntry &e) {
-	const auto [text, color] = e.name;
-	ui::clear_and_draw<ui::BankDisplayPage>(
-	    display_engine.screen(), text.data(), e.description.data(), color);
+bool change_sequencer_length(ModulePosition seq_pos, int delta) {
+	if (delta > 0) {
+		auto step_pos = engine.add_sequencer_step(seq_pos);
+		if (!step_pos) {
+			return false;
+		}
+		display_engine.add_module(
+		    engine.get_module(*step_pos).get<Displayable>(), *step_pos);
+		return true;
+	} else if (delta < 0) {
+		auto step_pos = engine.remove_sequencer_step(seq_pos);
+		if (!step_pos) {
+			return false;
+		}
+		display_engine.reset(*step_pos);
+		display_engine.led_grid().clear();
+		draw_all_connections();
+		return true;
+	}
+	return false;
 }
 
 void App::handle_create_module_action(ModulePosition new_pos) {
@@ -323,7 +547,7 @@ void App::handle_create_module_action(ModulePosition new_pos) {
 
 void App::handle_keypad_press(KeypadEvent evt) {
 	const auto key_num = evt.data.key_num;
-	const auto pos = ModulePosition{key_num};
+	const auto pos = key_num_to_pos(key_num);
 	const bool module_at_pos = is_in_module_grid(pos) && engine.has_module(pos);
 
 	auto press = [](Pressable &m) { m.on_rising_edge(); };
@@ -334,12 +558,11 @@ void App::handle_keypad_press(KeypadEvent evt) {
 			auto &module = engine.get_module(pos);
 			nst::invoke_if<Pressable>(module, press);
 			select_module(module, pos);
-			break;
 		} else {
 			display_engine.screen().clear();
 			reset_selection();
-			break;
 		}
+		break;
 	}
 	case State::EDIT: {
 		if (is_in_module_bank(pos)) {
@@ -357,6 +580,7 @@ void App::handle_keypad_press(KeypadEvent evt) {
 
 			auto &module = engine.get_module(pos);
 			nst::invoke_if<Pressable>(module, press);
+
 			select_module(module, pos);
 			start_delete_module_action(pos, evt.time);
 			start_patch_modules_action(pos, evt.time);
@@ -373,25 +597,38 @@ void App::handle_keypad_press(KeypadEvent evt) {
 			reset(delete_module_action);
 			break;
 		}
+		break;
+	}
+	case State::KEYBOARD_INPUT: {
+		constexpr static auto kbd_start = 16U;
+		constexpr static auto kbd_end = 56U;
+		if (key_num >= kbd_start && key_num < kbd_end) {
+			keyboard_input_buffer_.append(
+			    ui::KeyboardElement::key_label(key_num - kbd_start));
+		}
+		Serial.println(keyboard_input_buffer_.data());
+		break;
 	}
 	};
 }
 
-auto module_name(ModulePosition pos) {
-	auto &m = engine.get_module(pos);
-	return m.holds<Displayable>()
-	           ? m.get<Displayable>().display_info().name.text
-	           : "unnamed";
-}
-
 void App::handle_delete_module_action(ModulePosition pos,
                                       std::uint32_t evt_time) {
-	Serial.println("handling delete module action");
 	if (!delete_module_action.is_started) {
 		return;
 	}
-	if (delete_module_action.time_reached(evt_time) &&
-	    delete_module_action.pos == pos) {
+	if (!delete_module_action.time_reached(evt_time) ||
+	    delete_module_action.pos != pos) {
+		reset(delete_module_action);
+		return;
+	}
+
+	const auto type = engine.get_module_type(pos);
+	switch (type.value) {
+	case module_type<SequencerStep>.value:
+		// steps only deleted when parent sequencer is deleted
+		break;
+	default: {
 		delete_module(pos);
 		reset_selection();
 		reset(patch_modules_action); // may hold a position that's now empty
@@ -399,16 +636,18 @@ void App::handle_delete_module_action(ModulePosition pos,
 		display_engine.led_grid().clear();
 		display_engine.screen().clear();
 		draw_all_connections();
+		break;
 	}
+	};
 	reset(delete_module_action);
 }
 
 void App::handle_keypad_release(KeypadEvent evt) {
-	const auto pos = ModulePosition{evt.data.key_num};
+	const auto key_num = evt.data.key_num;
+	const auto pos = key_num_to_pos(key_num);
 
-	// last pressed module is in selection_
-	if (selection_ && selection_->pos == pos) {
-		nst::invoke_if<Pressable>(selection_->module,
+	if (engine.has_module(pos)) {
+		nst::invoke_if<Pressable>(engine.get_module(pos),
 		                          [](auto &m) { m.on_falling_edge(); });
 	}
 
@@ -432,18 +671,26 @@ void App::operator()(KeypadEvent evt) {
 void App::operator()(KnobEvent evt) {
 	if (!selection_) {
 		rotate_module_bank(evt.delta);
-	} else {
-		nst::invoke_if<Controllable>(selection_->module, [this, evt](auto &m) {
-			const auto control_idx = evt.encoder_num;
-			if (control_idx >= m.num_controls()) {
-				return;
-			}
-			const auto new_val =
-			    m.change_control(ControlChange{control_idx, evt.delta});
-			display_engine.update_module_ctrl(selection_->pos, control_idx,
-			                                  new_val);
-		});
+		return;
 	}
+	auto module = selection_->module.get_if<Controllable>();
+	if (!module) {
+		return;
+	}
+
+	const auto pos = selection_->pos;
+	const auto cc = ControlChange{evt.encoder_num, evt.delta};
+
+	if (cc.index >= module->num_controls()) {
+		return;
+	} else if (engine.get_module_type(pos) == module_type<Sequencer> &&
+	           cc.index == 0) {
+		if (!change_sequencer_length(pos, evt.delta)) {
+			return;
+		}
+	}
+	display_engine.update_module_ctrl(pos, cc.index,
+	                                  module->change_control(cc));
 }
 
 void App::operator()(ButtonEvent evt) {
@@ -461,10 +708,19 @@ void App::operator()(ButtonEvent evt) {
 		}
 
 		case config::save_button_num: {
+			// app_state_ = State::KEYBOARD_INPUT;
+			// display_engine.led_grid().clear();
+			// draw_keyboard();
+			save_patch("hi");
 			break;
 		}
 
 		case config::load_button_num: {
+			reset_selection();
+			reset(delete_module_action);
+			reset(patch_modules_action); // these are invalid after a new patch
+			                             // is loaded, so reset them
+			load_patch("hi");
 			break;
 		}
 

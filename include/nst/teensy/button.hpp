@@ -51,6 +51,7 @@ class Button {
 	}
 
 	[[nodiscard]] constexpr auto button_num() const { return button_num_; }
+	[[nodiscard]] bool is_pressed() const { return pin_.read() == LOW; }
 
   private:
 	template <class EventQueue>

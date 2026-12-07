@@ -9,11 +9,12 @@ class Envelope;
 
 template <>
 inline constexpr auto module_info<Envelope> =
-    ModuleDisplayInfo{{"envelope", 0xFFFF00},
+    ModuleDisplayInfo{"envelope",
                       "applies an envelope to the input signal",
                       {"attack", "decay", "sustain", "release"},
                       {"in", "trg"},
-                      {"out"}};
+                      {"out"},
+                      0xFFFF00};
 
 class Envelope : public Patchable,
                  public Controllable,
@@ -50,7 +51,7 @@ class Envelope : public Patchable,
 	nst::teensy::AudioID env_id_;
 	nst::teensy::AudioID trig_id_;
 
-	constexpr static auto default_color = module_info<Self>.name.color;
+	constexpr static auto default_color = module_info<Self>.color;
 	constexpr static auto pressed_color = default_color * 0.3f;
 
 	nst::teensy::ColorRGB led_color_{default_color};

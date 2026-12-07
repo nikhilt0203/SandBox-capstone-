@@ -9,11 +9,9 @@ class Reverb;
 
 template <>
 inline constexpr auto module_info<Reverb> =
-    ModuleDisplayInfo{{"reverb", 0x764589},
-                      "stereo reverb effect.",
-                      {"size", "damp"},
-                      {"in"},
-                      {"L", "R"}};
+    ModuleDisplayInfo{"reverb",         "stereo reverb effect.",
+                      {"size", "damp"}, {"in"},
+                      {"L", "R"},       0x764589};
 
 class Reverb : public Patchable, public Controllable, public Displayable {
   public:
@@ -34,7 +32,7 @@ class Reverb : public Patchable, public Controllable, public Displayable {
 		case 0:
 			return size_ctrl.change(*this, size_, cc.delta);
 		case 1:
-			return damping_ctrl.change(*this, damping_, cc.delta);                                           
+			return damping_ctrl.change(*this, damping_, cc.delta);
 		}
 		nst::unreachable();
 	}

@@ -9,11 +9,9 @@ class VCA;
 
 template <>
 inline constexpr auto module_info<VCA> =
-    ModuleDisplayInfo{{"vca", 0x591A35},
-                      "voltage controlled amplifier.",
-                      {"gain", "cv"},
-                      {"in", "cv"},
-                      {"out"}};
+    ModuleDisplayInfo{"vca",          "voltage controlled amplifier.",
+                      {"gain", "cv"}, {"in", "cv"},
+                      {"out"},        0x591A35};
 
 class VCA : public Patchable, public Controllable, public Displayable {
   public:

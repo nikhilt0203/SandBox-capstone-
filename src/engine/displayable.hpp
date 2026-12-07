@@ -15,12 +15,11 @@ class Displayable {
 	[[nodiscard]] virtual const ModuleDisplayInfo &display_info() const = 0;
 
 	[[nodiscard]] virtual ColoredText display_text() const {
-		const auto &name = display_info().name;
-		return ColoredText{name.text.data(), name.color};
+		return ColoredText{display_info().name, display_info().color};
 	}
 
 	[[nodiscard]] virtual nst::teensy::ColorRGB led_color() const {
-		return display_info().name.color;
+		return display_info().color;
 	}
 };
 

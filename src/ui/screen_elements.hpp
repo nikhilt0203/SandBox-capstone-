@@ -167,7 +167,7 @@ class PortsDisplay : public ScreenElement {
 		for (std::size_t i{}; i < std::min(labels_.size(), colors_.size());
 		     ++i) {
 			const auto label_text = labels_[i];
-			if (label_text.is_empty()) {
+			if (!label_text) {
 				continue;
 			}
 
@@ -187,7 +187,7 @@ class PortsDisplay : public ScreenElement {
 				text_color = ILI9341_DARKGREY;
 			}
 
-			Text label({label_text.data(), text_color, 1}, 0, 0, frame_);
+			Text label({label_text, text_color, 1}, 0, 0, frame_);
 			label.center_x(x, square_width);
 			label.center_y(y_, square_width);
 			label.draw();
@@ -245,12 +245,11 @@ class ModuleDisplay : public ScreenElement {
 
 			const auto turn_amt = static_cast<float>(ctrl_vals_[i]) / 255.0f;
 
-			const auto ctrl_label = ctrl_labels_[i].view();
-			if (ctrl_label.empty()) {
+			if (ctrl_labels_[i]) {
+				Knob{knob_x, knobs_y, turn_amt, ctrl_labels_[i], frame_}.draw();
+			} else {
 				frame_.drawCircle(knob_x, knobs_y, Knob::radius * 0.85,
 				                  ILI9341_DARKGREY);
-			} else {
-				Knob{knob_x, knobs_y, turn_amt, ctrl_label, frame_}.draw();
 			}
 		}
 	}

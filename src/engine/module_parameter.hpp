@@ -104,7 +104,14 @@ normalized(const ModuleParameter<T, BoundsPolicy> &param) noexcept {
 template <typename T, typename BoundsPolicy>
 constexpr void denormalize(ModuleParameter<T, BoundsPolicy> &param,
                            float value) noexcept {
-	param = (param.max() - param.min()) * value;
+	const auto result = param.min() + (param.max() - param.min()) * value;
+
+	if constexpr (std::is_integral_v<T>) {
+		// avoid truncating
+		param = static_cast<T>(std::round(result));
+	} else {
+		param = static_cast<T>(result);
+	}
 }
 // Holds a curve function ptr and a member function ptr for when the parameter
 // value changes
