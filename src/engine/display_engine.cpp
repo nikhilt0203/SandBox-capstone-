@@ -91,6 +91,7 @@ void DisplayEngine::draw_modules() {
 void DisplayEngine::draw_led(std::size_t index, nst::teensy::ColorRGB color) {
 	led_grid_.draw_pixel(index, color * led_brightness_);
 }
+
 void DisplayEngine::draw_connection(ModulePosition src, ModulePosition dst,
                                     nst::teensy::ColorRGB color) {
 	auto draw_path = [this, color](const auto &path) {

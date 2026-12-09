@@ -44,10 +44,6 @@ float Envelope::change_control(ControlChange cc) {
 	nst::unreachable();
 }
 
-const ModuleDisplayInfo &Envelope::display_info() const {
-	return module_info<Envelope>;
-}
-
 nst::teensy::ColorRGB Envelope::led_color() const { return led_color_; }
 
 void Envelope::trigger(AudioEdge e) {

@@ -3,13 +3,15 @@
 namespace sndbx {
 
 bool Sequencer::link(AudioGraph &graph) {
-	return audio::register_devices(
-	    graph, {{&trig_in_, trig_in_id_}, {&dc_out_, dc_out_id_}});
+	return audio::register_devices(graph, {{&trig_in_, trig_in_id_},
+	                                       {&dc_out_, dc_out_id_},
+	                                       {&trig_out_, trig_out_id_}});
 }
 
 void Sequencer::unlink(AudioGraph &graph) {
 	graph.remove(trig_in_id_);
 	graph.remove(dc_out_id_);
+	graph.remove(trig_out_id_);
 }
 
 AudioPoint Sequencer::patch_point(ModulePort port) const {
@@ -37,10 +39,6 @@ float Sequencer::change_control(ControlChange cc) {
 	nst::unreachable();
 }
 
-const ModuleDisplayInfo &Sequencer::display_info() const {
-	return module_info<Sequencer>;
-}
-
 void Sequencer::trigger(AudioEdge e) {
 	switch (e) {
 	case AudioEdge::RISING_EDGE:
@@ -63,7 +61,13 @@ void Sequencer::next_step() {
 		steps_[cur_step_]->off();
 	}
 	cur_step_ = (cur_step_ + 1) % steps_.size();
-	dc_out_.amplitude(steps_[cur_step_]->amplitude(), slide_ms_);
+	const auto amplitude = steps_[cur_step_]->amplitude();
+	if (amplitude > 0.0f) {
+		trig_out_.on();
+	} else {
+		trig_out_.off();
+	}
+	dc_out_.amplitude(amplitude, slide_ms_);
 	steps_[cur_step_]->on();
 }
 
@@ -83,10 +87,6 @@ float SequencerStep::change_control(ControlChange cc) {
 	assert(cc.index == 0);
 	amplitude_ += 0.01f * cc.delta;
 	return amplitude_;
-}
-
-const ModuleDisplayInfo &SequencerStep::display_info() const {
-	return module_info<SequencerStep>;
 }
 
 nst::teensy::ColorRGB SequencerStep::led_color() const {

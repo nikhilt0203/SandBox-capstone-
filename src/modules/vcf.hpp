@@ -26,8 +26,6 @@ class VCF : public Patchable, public Controllable, public Displayable {
 
 	float change_control(ControlChange cc) override;
 
-	const ModuleDisplayInfo &display_info() const override;
-
   private:
 	void update_cutoff();
 	void update_resonance();

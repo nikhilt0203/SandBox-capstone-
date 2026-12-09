@@ -28,8 +28,6 @@ float VCF::change_control(ControlChange cc) {
 	nst::unreachable();
 }
 
-const ModuleDisplayInfo &VCF::display_info() const { return module_info<VCF>; }
-
 void VCF::update_cutoff() { filter_.frequency(cutoff_); }
 void VCF::update_resonance() { filter_.resonance(resonance_); }
 void VCF::update_fm_depth() { filter_.octaveControl(fm_depth_); }

@@ -16,10 +16,6 @@ float Mixer::change_control(ControlChange cc) {
 	return gain_ctrl.change(*this, channel_gains_[cc.index], cc.delta);
 }
 
-const ModuleDisplayInfo &Mixer::display_info() const {
-	return module_info<Mixer>;
-}
-
 void Mixer::update_gains() {
 	for (std::size_t ch{}; ch < channel_gains_.size(); ++ch) {
 		mixer_.gain(ch, channel_gains_[ch]);

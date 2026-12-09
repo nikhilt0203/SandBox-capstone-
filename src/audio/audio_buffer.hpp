@@ -25,6 +25,8 @@ template <std::size_t N> class AudioBuffer : public AudioStream {
 		release(block);
 	}
 
+	[[nodiscard]] bool is_full() const { return index_ == buffer_.size() - 1; }
+
 	[[nodiscard]] const auto flush() {
 		index_ = 0;
 		return buffer_;

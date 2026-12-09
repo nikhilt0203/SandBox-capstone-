@@ -29,7 +29,9 @@ class Oscilloscope : public Patchable, public Displayable, public Animatable {
 	void unlink(AudioGraph &graph) override { graph.remove(buffer_id_); }
 
 	void draw(GFXcanvas16 &frame) const override {
-		ui::OscilloscopeFrame{buffer_.flush(), frame}.draw();
+		if (buffer_.is_full()) {
+			ui::OscilloscopeFrame{buffer_.flush(), frame}.draw();
+		}
 	}
 
   private:

@@ -10,7 +10,7 @@ namespace sndbx {
 
 class Displayable {
   public:
-	Displayable(const ModuleDisplayInfo &info) : info_{info} {}
+	explicit Displayable(const ModuleDisplayInfo &info) : info_{info} {}
 	virtual ~Displayable() = default;
 
 	[[nodiscard]] virtual ColoredText display_text() const {
@@ -21,7 +21,9 @@ class Displayable {
 		return display_info().color;
 	}
 
-	const ModuleDisplayInfo &display_info() const { return info_; }
+	[[nodiscard]] const ModuleDisplayInfo &display_info() const {
+		return info_;
+	}
 
   private:
 	const ModuleDisplayInfo &info_;

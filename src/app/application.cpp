@@ -264,7 +264,7 @@ static auto key_num_to_pos(std::uint16_t key_num) {
 	return ModulePosition{static_cast<std::uint8_t>(key_num)};
 }
 
-// for all modules, call f with their position
+// for all modules, call f with position
 template <typename Func> void for_all_modules(Func &&f) {
 	for (std::uint8_t i{}; i < limits::grid_size; ++i) {
 		const auto pos = ModulePosition{i};
@@ -317,6 +317,7 @@ static void load_modules(File &patch_file) {
 				nst::invoke_if<Controllable>(m, [pos](auto &module) {
 					populate_ctrl_vals(module, pos);
 				});
+
 				if (type == module_type<Sequencer>) {
 					sequencer_pos = pos;
 					cur_sequencer_step = 0;
@@ -339,9 +340,9 @@ static void load_modules(File &patch_file) {
 		if (strncmp(line, "key:", 4) == 0) {
 			float amplitude;
 			if (parse_float(line + 5, line + len, amplitude) &&
-			    change_sequencer_length(sequencer_pos, 1)) {
-				auto &step_data = engine.sequencer_data(sequencer_pos).steps;
-				step_data[cur_sequencer_step++].step->set_amplitude(amplitude);
+			    change_keyboard_length(keyboard_pos, 1)) {
+				auto &key_data = engine.keyboard_data(sequencer_pos).keys;
+				key_data[cur_keyboard_key++].key->set_amplitude(amplitude);
 			}
 		}
 	}
@@ -531,6 +532,7 @@ void App::rotate_module_bank(std::int8_t amt) {
 	const int next =
 	    (static_cast<int>(bank_window_) + static_cast<int>(amt) + max) % max;
 	bank_window_ = static_cast<size_t>(next);
+	draw_module_bank(bank_window_);
 }
 
 void App::select_module(ModuleView module, ModulePosition pos) {

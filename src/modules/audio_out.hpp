@@ -27,12 +27,8 @@ class AudioOut : public Patchable,
 
 	float change_control(ControlChange cc) override;
 
-	void save(File &file) const override { save_params(file, gain_); }
-
-	void load(File &file) override {
-		load_params(file, gain_);
-		update_gain();
-	}
+	void save(File &file) const override;
+	void load(File &file) override;
 
   private:
 	void update_gain();

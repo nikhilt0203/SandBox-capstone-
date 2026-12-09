@@ -33,8 +33,7 @@ inline constexpr auto module_bank =
 template <class Module,
           typename = std::enable_if_t<ModuleBankTypes::contains_v<Module> &&
                                       ModuleTypes::contains_v<Module>>>
-inline constexpr std::size_t module_bank_index =
-    ModuleBankTypes::index_of<Module>;
+inline constexpr auto module_bank_index = ModuleBankTypes::index_of<Module>;
 
 } // namespace sndbx
 

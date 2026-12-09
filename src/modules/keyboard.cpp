@@ -28,10 +28,7 @@ float Keyboard::change_control(ControlChange cc) {
 	case 2:
 		return normalized(slide_ms_ += 5 * cc.delta);
 	}
-}
-
-const ModuleDisplayInfo &Keyboard::display_info() const {
-	return module_info<Keyboard>;
+    nst::unreachable();
 }
 
 void Keyboard::add_key(KeyboardKey *k) { keys_.push_back(k); }
@@ -71,10 +68,6 @@ float KeyboardKey::change_control(ControlChange cc) {
 	assert(cc.index == 0);
 	amplitude_ += 0.01f * cc.delta;
 	return amplitude_;
-}
-
-const ModuleDisplayInfo &KeyboardKey::display_info() const {
-	return module_info<KeyboardKey>;
 }
 
 nst::teensy::ColorRGB KeyboardKey::led_color() const {

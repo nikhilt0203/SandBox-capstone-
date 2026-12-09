@@ -35,8 +35,11 @@ float AudioOut::change_control(ControlChange cc) {
 	return gain_ctrl.change(*this, gain_, cc.delta);
 }
 
-const ModuleDisplayInfo &AudioOut::display_info() const {
-	return module_info<AudioOut>;
+void AudioOut::save(File &file) const { save_params(file, gain_); }
+
+void AudioOut::load(File &file) {
+	load_params(file, gain_);
+	update_gain();
 }
 
 void AudioOut::update_gain() { amp_.gain(gain_); }

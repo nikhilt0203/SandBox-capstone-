@@ -57,7 +57,7 @@ struct KeyboardData {
 
 class Engine {
   public:
-	auto create_module(ModuleType type, ModulePosition pos)
+	[[nodiscard]] auto create_module(ModuleType type, ModulePosition pos)
 	    -> nst::expected<ModuleView, Error>;
 
 	void delete_module(ModulePosition pos);
@@ -72,26 +72,32 @@ class Engine {
 
 	bool disconnect_first(ModulePosition src_pos, ModulePosition dst_pos);
 
-	bool has_module(ModulePosition pos);
+	[[nodiscard]] bool has_module(ModulePosition pos);
 
-	bool connection_exists(ModulePosition src_pos,
-	                       ModulePosition dst_pos) const;
+	[[nodiscard]] bool connection_exists(ModulePosition src_pos,
+	                                     ModulePosition dst_pos) const;
 
-	bool connection_exists(ModulePosition src_pos, std::uint8_t output_idx,
-	                       ModulePosition dst_pos,
-	                       std::uint8_t input_idx) const;
+	[[nodiscard]] bool connection_exists(ModulePosition src_pos,
+	                                     std::uint8_t output_idx,
+	                                     ModulePosition dst_pos,
+	                                     std::uint8_t input_idx) const;
 
-	const auto &connections() const { return connections_; }
+	[[nodiscard]] const auto &connections() const { return connections_; }
 
-	const ModuleView &get_module(ModulePosition pos) const;
-	ModuleView &get_module(ModulePosition pos);
-	ModuleType get_module_type(ModulePosition pos) const;
+	[[nodiscard]] const ModuleView &get_module(ModulePosition pos) const;
+	[[nodiscard]] ModuleView &get_module(ModulePosition pos);
+	[[nodiscard]] ModuleType get_module_type(ModulePosition pos) const;
 
-	bool is_input_open(ModulePosition pos, std::uint8_t input_idx);
-	bool is_output_open(ModulePosition pos, std::uint8_t output_idx);
+	[[nodiscard]] bool is_input_open(ModulePosition pos,
+	                                 std::uint8_t input_idx);
+	[[nodiscard]] bool is_output_open(ModulePosition pos,
+	                                  std::uint8_t output_idx);
 
-	const SequencerData &sequencer_data(ModulePosition parent_pos) const;
-	const KeyboardData &keyboard_data(ModulePosition parent_pos) const;
+	[[nodiscard]] const SequencerData &
+	sequencer_data(ModulePosition parent_pos) const;
+
+	[[nodiscard]] const KeyboardData &
+	keyboard_data(ModulePosition parent_pos) const;
 
 	// create or delete sequencer steps for the sequencer at 'parent_pos'.
 	// returns the affected position

@@ -37,14 +37,14 @@ namespace audio {
 void allocate_blocks();
 void enable_audio_shield(float volume);
 
-// An input mapping function to denote that a module has NO input ports. Should
+// An input mapping function to denote that a module has 0 input ports. Should
 // not be called!
 inline AudioPoint no_inputs(std::uint8_t) {
 	// if you reached here, you passed in a bad module port
 	nst::unreachable();
 }
 
-// An output mapping function to denote that a module has NO output ports.
+// An output mapping function to denote that a module has 0 output ports.
 // Should not be called!
 inline AudioPoint no_outputs(std::uint8_t) {
 	// if you reached here, you passed in a bad module port
@@ -70,9 +70,11 @@ make_patch_point(nst::teensy::AudioID device_id, std::uint8_t device_port = 0) {
 register_devices(AudioGraph &graph,
                  std::pair<AudioStream *, nst::teensy::AudioID &> device_data);
 
-// helper function template for mapping a module port to an AudioPoint.
-// InputMapping and OutputMapping model callables that take in a port index and
-// return an AudioPoint.
+// Maps a module port to an AudioPoint.
+// Calls 'in_map_func' when port.type == IN, and 'out_map_func' when port.type
+// == OUT.
+// InputMapping and OutputMapping model callables that take in a module
+// port index and return an AudioPoint.
 template <typename InputMapping, typename OutputMapping>
 [[nodiscard]] AudioPoint map_module_port(ModulePort port,
                                          InputMapping &&in_map_func,

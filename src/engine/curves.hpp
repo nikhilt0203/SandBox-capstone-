@@ -6,10 +6,10 @@
 
 namespace sndbx::curves {
 
-// Curve functions can accept a ratio as a template parameter. A coefficient
-// type must have a static data member 'value' that contains the
-// coefficient. nst::ratio<N,D> or nst::percent<N> can be used to express a
-// floating point value inline
+// coefficient type must have a static data member 'value' that contains the
+// coefficient. nst::ratio<N,D> or nst::percent<N> satisfies this and can be
+// used to express a floating point value inline (no floating point NTTP in
+// c++17)
 
 template <typename T, int Coeff = 1>
 [[nodiscard]] inline constexpr T linear(T value, int delta) {

@@ -29,9 +29,6 @@ class Keyboard : public Patchable,
 
 	float change_control(ControlChange cc) override;
 
-	void on_press();
-	void on_release();
-
 	void save(File &file) const override;
 	void load(File &file) override;
 
