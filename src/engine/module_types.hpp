@@ -7,6 +7,7 @@
 
 #include "modules/audio_out.hpp"
 #include "modules/envelope.hpp"
+#include "modules/keyboard.hpp"
 #include "modules/mixer.hpp"
 #include "modules/mult.hpp"
 #include "modules/oscillator.hpp"
@@ -17,32 +18,34 @@
 #include "modules/vcf.hpp"
 
 namespace sndbx {
-// Modules recognized by the system. patches identify module types by their
-// index here
+// All modules recognized by the system. Saved patches identify module types by
+// their index in this list.
 using ModuleTypes =
     nst::type_list<AudioOut, Oscillator, VCF, Envelope, VCA, Mixer, Mult,
-                   Reverb, Sequencer, Oscilloscope, SequencerStep>;
+                   Reverb, Sequencer, SequencerStep, Oscilloscope, Keyboard,
+                   KeyboardKey>;
 
 // Module types that can be created by the user
 using ModuleBankTypes =
     nst::type_list<AudioOut, Oscillator, VCF, Envelope, VCA, Mixer, Mult,
-                   Reverb, Sequencer, Oscilloscope>;
+                   Reverb, Sequencer, Keyboard, Oscilloscope>;
 
 namespace limits {
 // Max instances per module, default 16
 template <class Module> inline constexpr std::size_t max_instances = 16;
 
+template <> inline constexpr std::size_t max_instances<AudioOut> = 1;
 template <> inline constexpr std::size_t max_instances<Oscillator> = 32;
 template <> inline constexpr std::size_t max_instances<Envelope> = 32;
-template <> inline constexpr std::size_t max_instances<Mixer> = 16;
 template <> inline constexpr std::size_t max_instances<Reverb> = 8;
 template <> inline constexpr std::size_t max_instances<Oscilloscope> = 8;
-template <> inline constexpr std::size_t max_instances<AudioOut> = 1;
 template <> inline constexpr std::size_t max_instances<Sequencer> = 5;
 template <> inline constexpr std::size_t max_instances<SequencerStep> = 54;
+template <> inline constexpr std::size_t max_instances<Keyboard> = 5;
+template <> inline constexpr std::size_t max_instances<KeyboardKey> = 54;
 } // namespace limits
 
-// An integer ID for each module type in the ModuleTypes type list
+// Unique ID for a module type
 struct ModuleType : public nst::strong_alias<std::size_t, ModuleType> {
 	using strong_alias::strong_alias;
 
@@ -54,7 +57,7 @@ struct ModuleType : public nst::strong_alias<std::size_t, ModuleType> {
 	}
 };
 
-// Get the value representation of a module type
+// Get the ID of a module type
 template <class Module,
           typename = std::enable_if_t<ModuleTypes::contains_v<Module>>>
 inline constexpr auto module_type = ModuleType{ModuleTypes::index_of<Module>};

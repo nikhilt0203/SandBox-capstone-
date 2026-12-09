@@ -12,7 +12,7 @@ struct Waveform {
 	nst::teensy::ColorRGB color;
 };
 
-inline constexpr std::array<Waveform, 7> osc_waveforms = {
+inline constexpr std::array<Waveform, 7> waveforms = {
     Waveform{"sine", WAVEFORM_SINE, 0x0FF00},
     Waveform{"square", WAVEFORM_SQUARE, 0xFF000},
     Waveform{"saw", WAVEFORM_SAWTOOTH, 0xFF00F},
@@ -68,12 +68,12 @@ float Oscillator::change_control(ControlChange cc) {
 }
 
 ColoredText Oscillator::display_text() const {
-	const auto &wave = osc_waveforms[waveform_idx_];
+	const auto &wave = waveforms[waveform_idx_];
 	return {wave.name, wave.color};
 }
 
 nst::teensy::ColorRGB Oscillator::led_color() const {
-	return osc_waveforms[waveform_idx_].color;
+	return waveforms[waveform_idx_].color;
 }
 
 void Oscillator::trigger(AudioEdge e) {
@@ -94,7 +94,7 @@ void Oscillator::update_frequency() {
 void Oscillator::update_fm_depth() { synth_.frequencyModulation(fm_depth_); }
 
 void Oscillator::update_waveform() {
-	synth_.begin(osc_waveforms[waveform_idx_].id);
+	synth_.begin(waveforms[waveform_idx_].id);
 }
 
 void Oscillator::init_synth() {
@@ -103,6 +103,17 @@ void Oscillator::init_synth() {
 	update_waveform();
 	update_frequency();
 	update_fm_depth();
+}
+
+void Oscillator::save(File &file) const {
+	save_params(file, frequency_, fine_tune_offset_, fm_depth_, waveform_idx_);
+}
+
+void Oscillator::load(File &file) {
+	load_params(file, frequency_, fine_tune_offset_, fm_depth_, waveform_idx_);
+	update_frequency();
+	update_fm_depth();
+	update_waveform();
 }
 
 } // namespace sndbx

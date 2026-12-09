@@ -18,7 +18,7 @@ inline constexpr auto module_info<Mult> =
 
 class Mult : public Patchable, public Displayable {
   public:
-	Mult() : Patchable{1, 8} {}
+	Mult() : Patchable{1, 8}, Displayable{module_info<Mult>} {}
 
 	bool link(AudioGraph &graph) override {
 		return audio::register_devices(graph, {&device_, device_id_});
@@ -28,10 +28,6 @@ class Mult : public Patchable, public Displayable {
 
 	AudioPoint patch_point(ModulePort port) const override {
 		return audio::make_patch_point(device_id_);
-	}
-
-	const ModuleDisplayInfo &display_info() const override {
-		return module_info<Mult>;
 	}
 
   private:

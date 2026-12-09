@@ -35,11 +35,9 @@ struct ModuleDisplayInfo {
 inline constexpr ModuleDisplayInfo default_module_info = {
     "unnamed", "no description", {}, {}, {}, 0xFFFFFF};
 
+// Specialized per-module type
 template <class Module>
 inline constexpr ModuleDisplayInfo module_info = default_module_info;
-
-template <class Module>
-inline constexpr auto module_color = module_info<Module>.color;
 
 } // namespace sndbx
 

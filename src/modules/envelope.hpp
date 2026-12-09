@@ -23,7 +23,8 @@ class Envelope : public Patchable,
 	using Self = Envelope;
 
   public:
-	Envelope() : Patchable{2, 1}, Controllable{4} {}
+	Envelope()
+	    : Patchable{2, 1}, Controllable{4}, Displayable{module_info<Self>} {}
 
 	bool link(AudioGraph &graph) override;
 	void unlink(AudioGraph &graph) override;
@@ -31,12 +32,10 @@ class Envelope : public Patchable,
 
 	float change_control(ControlChange cc) override;
 
-	const ModuleDisplayInfo &display_info() const override;
-
 	nst::teensy::ColorRGB led_color() const override;
 
-	void on_rising_edge() override;
-	void on_falling_edge() override;
+	void on_press() override;
+	void on_release() override;
 
 	void trigger(AudioEdge e);
 
@@ -65,7 +64,7 @@ class Envelope : public Patchable,
 
 	constexpr static auto ms_curve = curves::linear<float, 5>;
 	constexpr static auto sustain_curve =
-	    curves::linear<float, nst::ratio<25, 100>>;
+	    curves::linear<float, nst::percent<25>>;
 
 	constexpr static auto attack_ctrl =
 	    ModuleControl{ms_curve, &Self::update_attack};

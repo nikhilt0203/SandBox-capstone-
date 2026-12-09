@@ -16,7 +16,10 @@ class AudioOut : public Patchable,
                  public Displayable,
                  public Serializable {
   public:
-	AudioOut() : Patchable{1, 0}, Controllable{1} { update_gain(); }
+	AudioOut()
+	    : Patchable{1, 0}, Controllable{1}, Displayable{module_info<AudioOut>} {
+		update_gain();
+	}
 
 	bool link(AudioGraph &graph) override;
 	AudioPoint patch_point(ModulePort port) const override;
@@ -24,11 +27,9 @@ class AudioOut : public Patchable,
 
 	float change_control(ControlChange cc) override;
 
-	const ModuleDisplayInfo &display_info() const override;
+	void save(File &file) const override { save_params(file, gain_); }
 
-	void serialize(File &file) const override { save_params(file, gain_); }
-
-	void deserialize(File &file) override {
+	void load(File &file) override {
 		load_params(file, gain_);
 		update_gain();
 	}

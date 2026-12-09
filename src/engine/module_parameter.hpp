@@ -10,9 +10,9 @@ namespace detail {
 template <typename T> inline constexpr auto wrap(T value, T min, T max) {
 	const auto lower = static_cast<long long>(min);
 	const auto upper = static_cast<long long>(max);
-	const long long range = upper - lower + 1;
-	const long long shifted = static_cast<long long>(value) - lower;
-	const long long wrapped = ((shifted % range) + range) % range;
+	const auto range = upper - lower + 1;
+	const auto shifted = static_cast<long long>(value) - lower;
+	const auto wrapped = ((shifted % range) + range) % range;
 	return static_cast<T>(wrapped + lower);
 }
 
@@ -30,6 +30,10 @@ template <typename T> inline constexpr auto clamp(T val, T min, T max) {
 struct ClampAtBounds {};
 struct WrapAtBounds {};
 
+// Arithmetic type with a min and max. Operations are carried out according to
+// the 'BoundsPolicy' template param. When BoundsPolicy = ClampAtBounds, clamps
+// the result of any arithmetic operations to [min, max]. When policy =
+// WrapAtBounds, wraps the result around [min, max]
 template <typename T, typename BoundsPolicy = ClampAtBounds>
 class ModuleParameter {
 	static_assert(std::is_arithmetic_v<T>);
@@ -80,6 +84,7 @@ class ModuleParameter {
 	}
 
   private:
+	// set the new value according to the BoundsPolicy
 	constexpr void set(T val) noexcept {
 		if constexpr (std::is_same_v<BoundsPolicy, WrapAtBounds>) {
 			value_ = detail::wrap(val, min_, max_);

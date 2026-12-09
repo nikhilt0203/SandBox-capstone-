@@ -22,21 +22,23 @@ class Sequencer : public Patchable,
                   public Displayable,
                   public Serializable {
   public:
-	Sequencer() : Patchable{1, 1}, Controllable{3} {}
+	Sequencer()
+	    : Patchable{1, 1}, Controllable{3},
+	      Displayable{module_info<Sequencer>} {}
 
 	bool link(AudioGraph &graph) override;
 	void unlink(AudioGraph &graph) override;
 	AudioPoint patch_point(ModulePort port) const override;
 
 	float change_control(ControlChange cc) override;
-	const ModuleDisplayInfo &display_info() const override;
+
 	void trigger(AudioEdge e);
+
+	void save(File &file) const override;
+	void load(File &file) override;
 
 	void add_step(SequencerStep *s);
 	void remove_step();
-
-	void serialize(File &file) const override;
-	void deserialize(File &file) override;
 
 	constexpr static auto max_steps = 32U;
 
@@ -66,19 +68,22 @@ inline constexpr auto module_info<SequencerStep> =
 
 class SequencerStep : public Controllable, public Displayable {
   public:
-	SequencerStep() : Controllable{1} {}
+	SequencerStep()
+	    : Controllable{1}, Displayable{module_info<SequencerStep>} {}
+
+	float change_control(ControlChange cc) override;
+	nst::teensy::ColorRGB led_color() const override;
 
 	void on();
 	void off();
-	float amplitude();
-	float change_control(ControlChange cc) override;
-	const ModuleDisplayInfo &display_info() const override;
-	nst::teensy::ColorRGB led_color() const override;
+
+	float amplitude() const;
+	void set_amplitude(float value);
 
   private:
 	ModuleParameter<float> amplitude_{0.0f, 1.0f, 0.0f};
-	bool on_{};
 	nst::teensy::ColorRGB led_color_{display_info().color};
+	bool on_{};
 };
 } // namespace sndbx
 

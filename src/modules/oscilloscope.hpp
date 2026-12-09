@@ -1,55 +1,21 @@
 #ifndef SANDBOX_OSCILLOSCOPE_HPP_
 #define SANDBOX_OSCILLOSCOPE_HPP_
 
+#include "audio/audio_buffer.hpp"
 #include "engine/module_lib.hpp"
 #include "ui/screen_elements.hpp"
 
 namespace sndbx {
 
-template <std::size_t N> class AudioBuffer : public AudioStream {
-  public:
-	using SampleBuffer = std::array<float, N>;
-
-  public:
-	AudioBuffer() : AudioStream(1, input_) {}
-	~AudioBuffer() { SAFE_RELEASE_INPUTS(); }
-
-	void update() override {
-		audio_block_t *block = receiveReadOnly(0);
-		if (!block) {
-			return;
-		}
-
-		for (std::size_t i{}; i < AUDIO_BLOCK_SAMPLES; ++i) {
-			if (index_ < buffer_.size()) {
-				buffer_[index_++] = block->data[i] / 32767.0f;
-			}
-		}
-
-		transmit(block, 0);
-		release(block);
-	}
-
-	[[nodiscard]] const auto flush() {
-		index_ = 0;
-		return buffer_;
-	}
-
-  private:
-	audio_block_t *input_[1];
-	std::size_t index_{};
-	SampleBuffer buffer_{};
-};
-
 class Oscilloscope;
 
 template <>
 inline constexpr auto module_info<Oscilloscope> = ModuleDisplayInfo{
-    "scope", "displays the input signal", {}, {}, {}, 0x00FFFF};
+    "scope", "displays the input signal", {}, {"in"}, {"out"}, 0x00FFFF};
 
 class Oscilloscope : public Patchable, public Displayable, public Animatable {
   public:
-	Oscilloscope() : Patchable{1, 1} {}
+	Oscilloscope() : Patchable{1, 1}, Displayable{module_info<Oscilloscope>} {}
 
 	bool link(AudioGraph &graph) override {
 		return audio::register_devices(graph, {&buffer_, buffer_id_});
@@ -61,10 +27,6 @@ class Oscilloscope : public Patchable, public Displayable, public Animatable {
 	}
 
 	void unlink(AudioGraph &graph) override { graph.remove(buffer_id_); }
-
-	const ModuleDisplayInfo &display_info() const override {
-		return module_info<Oscilloscope>;
-	}
 
 	void draw(GFXcanvas16 &frame) const override {
 		ui::OscilloscopeFrame{buffer_.flush(), frame}.draw();

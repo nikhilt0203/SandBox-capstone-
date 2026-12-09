@@ -33,7 +33,51 @@ template <typename Func> void for_each_line(File &file, Func &&f) {
 		std::forward<Func>(f)((const char *)line, len);
 	}
 }
-
 } // namespace sndbx::sd_card
+
+namespace sndbx {
+inline bool parse_float(const char *first, const char *last, float &result) {
+	bool negative = false;
+
+	if (first < last && (*first == '-' || *first == '+')) {
+		negative = (*first == '-');
+		++first;
+	}
+
+	uint32_t integer = 0;
+	float fraction = 0.0f;
+	float scale = 0.1f;
+
+	bool has_digit = false;
+
+	while (first < last && *first >= '0' && *first <= '9') {
+		integer = integer * 10 + (*first - '0');
+		++first;
+		has_digit = true;
+	}
+
+	if (first < last && *first == '.') {
+		++first;
+
+		while (first < last && *first >= '0' && *first <= '9') {
+			fraction += (*first - '0') * scale;
+			scale *= 0.1f;
+			++first;
+			has_digit = true;
+		}
+	}
+
+	if (!has_digit || first != last) {
+		return false;
+	}
+
+	result = static_cast<float>(integer) + fraction;
+
+	if (negative) {
+		result = -result;
+	}
+	return true;
+}
+} // namespace sndbx
 
 #endif

@@ -54,7 +54,7 @@ void Envelope::trigger(AudioEdge e) {
 	switch (e) {
 	case AudioEdge::RISING_EDGE:
 		env_.noteOn();
-        led_color_ = pressed_color;
+		led_color_ = pressed_color;
 		break;
 	case AudioEdge::FALLING_EDGE:
 		env_.noteOff();
@@ -63,8 +63,8 @@ void Envelope::trigger(AudioEdge e) {
 	}
 }
 
-void Envelope::on_rising_edge() { trigger(AudioEdge::RISING_EDGE); }
-void Envelope::on_falling_edge() { trigger(AudioEdge::FALLING_EDGE); }
+void Envelope::on_press() { trigger(AudioEdge::RISING_EDGE); }
+void Envelope::on_release() { trigger(AudioEdge::FALLING_EDGE); }
 
 void Envelope::update_attack() { env_.attack(attack_ms_); }
 void Envelope::update_decay() { env_.decay(decay_ms_); }

@@ -18,7 +18,7 @@ inline constexpr auto module_info<VCF> =
 
 class VCF : public Patchable, public Controllable, public Displayable {
   public:
-	VCF() : Patchable{2, 1}, Controllable{4} {}
+	VCF() : Patchable{2, 1}, Controllable{4}, Displayable{module_info<VCF>} {}
 
 	bool link(AudioGraph &graph) override;
 	void unlink(AudioGraph &graph) override;

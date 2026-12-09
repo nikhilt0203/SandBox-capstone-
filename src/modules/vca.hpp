@@ -15,7 +15,7 @@ inline constexpr auto module_info<VCA> =
 
 class VCA : public Patchable, public Controllable, public Displayable {
   public:
-	VCA() : Patchable{2, 1}, Controllable{2} {}
+	VCA() : Patchable{2, 1}, Controllable{2}, Displayable{module_info<VCA>} {}
 
 	bool link(AudioGraph &graph) override {
 		return audio::register_devices(graph, {&device_, device_id_});
@@ -35,10 +35,6 @@ class VCA : public Patchable, public Controllable, public Displayable {
 			return cv_amt_ctrl.change(*this, cv_amt_, cc.delta);
 		}
 		nst::unreachable();
-	}
-
-	const ModuleDisplayInfo &display_info() const override {
-		return module_info<VCA>;
 	}
 
   private:

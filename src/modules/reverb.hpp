@@ -9,13 +9,14 @@ class Reverb;
 
 template <>
 inline constexpr auto module_info<Reverb> =
-    ModuleDisplayInfo{"reverb",         "stereo reverb effect.",
+    ModuleDisplayInfo{"reverb",         "stereo reverb effect",
                       {"size", "damp"}, {"in"},
                       {"L", "R"},       0x764589};
 
 class Reverb : public Patchable, public Controllable, public Displayable {
   public:
-	Reverb() : Patchable{1, 2}, Controllable{2} {}
+	Reverb()
+	    : Patchable{1, 2}, Controllable{2}, Displayable{module_info<Reverb>} {}
 
 	bool link(AudioGraph &graph) override {
 		return audio::register_devices(graph, {&reverb_, reverb_id_});
@@ -24,7 +25,7 @@ class Reverb : public Patchable, public Controllable, public Displayable {
 	void unlink(AudioGraph &graph) override { graph.remove(reverb_id_); }
 
 	AudioPoint patch_point(ModulePort port) const override {
-		return audio::make_patch_point(reverb_id_, port.index);
+		return {reverb_id_, port.index};
 	}
 
 	float change_control(ControlChange cc) override {
@@ -35,10 +36,6 @@ class Reverb : public Patchable, public Controllable, public Displayable {
 			return damping_ctrl.change(*this, damping_, cc.delta);
 		}
 		nst::unreachable();
-	}
-
-	const ModuleDisplayInfo &display_info() const override {
-		return module_info<Reverb>;
 	}
 
   private:

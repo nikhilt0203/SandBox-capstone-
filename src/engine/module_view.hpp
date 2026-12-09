@@ -15,6 +15,9 @@ struct ModuleView<nst::type_list<Interfaces...>> {
 };
 } // namespace detail
 
+// Non-owning, type-erased view of a module. Contains a pointer to each
+// possible module interface. If the module does not implement
+// an interface, the corresponding pointer is null
 using ModuleView = detail::ModuleView<ModuleInterfaces>::type;
 
 } // namespace sndbx

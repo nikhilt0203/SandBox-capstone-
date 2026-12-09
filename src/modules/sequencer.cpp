@@ -67,11 +67,14 @@ void Sequencer::next_step() {
 	steps_[cur_step_]->on();
 }
 
-void Sequencer::serialize(File &file) const {
+void Sequencer::save(File &file) const {
 	save_params(file, num_steps_, threshold_, slide_ms_);
+	for (auto s : steps_) {
+		file.printf("step: %.8f\n", s->amplitude());
+	}
 }
 
-void Sequencer::deserialize(File &file) {
+void Sequencer::load(File &file) {
 	load_params(file, num_steps_, threshold_, slide_ms_);
 	update_threshold();
 }
@@ -92,6 +95,7 @@ nst::teensy::ColorRGB SequencerStep::led_color() const {
 
 void SequencerStep::on() { on_ = true; }
 void SequencerStep::off() { on_ = false; }
-float SequencerStep::amplitude() { return amplitude_; }
+float SequencerStep::amplitude() const { return amplitude_; }
+void SequencerStep::set_amplitude(float value) { amplitude_ = value; }
 
 } // namespace sndbx

@@ -18,9 +18,8 @@ using Screen = nst::teensy::TFT;
 using LEDGrid =
     nst::teensy::TrellisLEDDisplay<Adafruit_MultiTrellis, limits::grid_rows,
                                    limits::grid_cols>;
-} // namespace sndbx
 
-namespace sndbx::ui {
+namespace ui {
 
 template <typename Element, typename Display, typename... Args>
 void draw(Display &d, Args &&...args) {
@@ -44,9 +43,7 @@ inline void print(Screen &s, ColoredText text, std::uint32_t size = 4,
 	frame.print(text.text);
 }
 
-} // namespace sndbx::ui
-
-namespace sndbx {
+} // namespace ui
 
 class DisplayEngine {
   public:
@@ -67,7 +64,7 @@ class DisplayEngine {
 	                        float normalized_val);
 
 	void draw_modules();
-    void draw_led(std::size_t index, nst::teensy::ColorRGB color);
+	void draw_led(std::size_t index, nst::teensy::ColorRGB color);
 
 	[[nodiscard]] const auto &led_grid() const { return led_grid_; }
 	[[nodiscard]] const auto &screen() const { return screen_; }
@@ -91,7 +88,7 @@ class DisplayEngine {
 	std::array<std::optional<DisplayEntry>, limits::grid_size> display_grid_{};
 	Screen screen_;
 	LEDGrid led_grid_;
-    float led_brightness_{0.5};
+	float led_brightness_{0.5};
 };
 
 } // namespace sndbx

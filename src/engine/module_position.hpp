@@ -6,6 +6,7 @@
 
 namespace sndbx {
 
+// A module's unique position.
 struct ModulePosition : public nst::strong_alias<std::uint8_t, ModulePosition> {
 	using strong_alias::strong_alias;
 

@@ -23,7 +23,10 @@ class Oscillator : public Patchable,
 	using Self = Oscillator;
 
   public:
-	Oscillator() : Patchable{2, 1}, Controllable{4} { init_synth(); }
+	Oscillator()
+	    : Patchable{2, 1}, Controllable{4}, Displayable{module_info<Self>} {
+		init_synth();
+	}
 
 	bool link(AudioGraph &graph) override;
 	void unlink(AudioGraph &graph) override;
@@ -31,27 +34,13 @@ class Oscillator : public Patchable,
 
 	float change_control(ControlChange cc) override;
 
-	const ModuleDisplayInfo &display_info() const override {
-		return module_info<Self>;
-	}
-
 	ColoredText display_text() const override;
 	nst::teensy::ColorRGB led_color() const override;
 
 	void trigger(AudioEdge e);
 
-	void serialize(File &file) const {
-		save_params(file, frequency_, fine_tune_offset_, fm_depth_,
-		            waveform_idx_);
-	}
-
-	void deserialize(File &file) {
-		load_params(file, frequency_, fine_tune_offset_, fm_depth_,
-		            waveform_idx_);
-		update_frequency();
-		update_fm_depth();
-		update_waveform();
-	}
+	void save(File &f) const override;
+	void load(File &f);
 
   protected:
 	void init_synth();

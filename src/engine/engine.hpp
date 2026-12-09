@@ -16,9 +16,9 @@ namespace sndbx {
 
 enum class Error {
 	CAPACITY_REACHED,
-	MODULE_POOL_EXHAUSTED,
 	LOCATION_OCCUPIED,
 	MODULE_AUDIO_FAILED,
+	MODULE_POOL_EXHAUSTED,
 	NONE
 };
 
@@ -29,9 +29,13 @@ struct ModuleConnection {
 	std::uint8_t input_idx;
 };
 
-// sequencer bookkeeping
 struct SequencerStepData {
 	SequencerStep *step;
+	ModulePosition pos;
+};
+
+struct KeyboardKeyData {
+	KeyboardKey *key;
 	ModulePosition pos;
 };
 
@@ -41,6 +45,14 @@ struct SequencerData {
 	Sequencer *sequencer;
 	ModulePosition parent_pos;
 	nst::inplace_vector<SequencerStepData, Sequencer::max_steps> steps;
+};
+
+struct KeyboardData {
+	KeyboardData(Keyboard *kbd, ModulePosition pos)
+	    : keyboard{kbd}, parent_pos{pos} {}
+	Keyboard *keyboard;
+	ModulePosition parent_pos;
+	nst::inplace_vector<KeyboardKeyData, Keyboard::max_keys> keys;
 };
 
 class Engine {
@@ -71,24 +83,29 @@ class Engine {
 
 	const auto &connections() const { return connections_; }
 
-	const auto &get_module(ModulePosition pos) const {
-		return module_map_[pos];
-	}
-
-	auto &get_module(ModulePosition pos) { return module_map_[pos]; }
+	const ModuleView &get_module(ModulePosition pos) const;
+	ModuleView &get_module(ModulePosition pos);
+	ModuleType get_module_type(ModulePosition pos) const;
 
 	bool is_input_open(ModulePosition pos, std::uint8_t input_idx);
 	bool is_output_open(ModulePosition pos, std::uint8_t output_idx);
 
-	ModuleType get_module_type(ModulePosition pos);
+	const SequencerData &sequencer_data(ModulePosition parent_pos) const;
+	const KeyboardData &keyboard_data(ModulePosition parent_pos) const;
 
-	// create or delete sequencer steps for the sequencer at 'parent_pos'
+	// create or delete sequencer steps for the sequencer at 'parent_pos'.
+	// returns the affected position
 	auto add_sequencer_step(ModulePosition parent_pos)
 	    -> std::optional<ModulePosition>;
 	auto remove_sequencer_step(ModulePosition parent_pos)
 	    -> std::optional<ModulePosition>;
 
-	const SequencerData &sequencer_data(ModulePosition parent_pos) const;
+	// create or delete keyboard keys for the keyboard at 'parent_pos'. returns
+	// the affected position
+	auto add_keyboard_key(ModulePosition parent_pos)
+	    -> std::optional<ModulePosition>;
+	auto remove_keyboard_key(ModulePosition parent_pos)
+	    -> std::optional<ModulePosition>;
 
   private:
 	AudioGraph audio_graph_;
@@ -98,10 +115,14 @@ class Engine {
 
 	nst::inplace_vector<SequencerData, limits::max_instances<Sequencer>>
 	    sequencer_data_;
+	nst::inplace_vector<KeyboardData, limits::max_instances<Keyboard>>
+	    keyboard_data_;
 
 	SequencerData *get_sequencer(ModulePosition parent_pos);
+	KeyboardData *get_keyboard(ModulePosition parent_pos);
 
-	// acquire module from pool and add it to the module map
+	// Initializes a new module and adds it to the module map. returns a ptr to
+	// the module or nullptr if pool is at capacity
 	template <class Module, typename... Args>
 	Module *create_module(ModulePosition pos, Args &&...args) {
 		assert(!module_map_.is_occupied(pos));

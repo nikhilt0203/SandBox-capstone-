@@ -24,7 +24,6 @@ using namespace nst::teensy;
 
 // Input devices
 static auto keypad = make_multitrellis<pinouts::trellis_addrs>(event_queue);
-
 static auto knobs = make_encoder_array(pinouts::encoder_pins);
 static auto buttons = make_button_array(pinouts::button_pins);
 
@@ -32,11 +31,7 @@ static auto buttons = make_button_array(pinouts::button_pins);
 static Engine engine;
 static DisplayEngine display_engine{keypad.multitrellis()};
 
-//******************************************************************************
-//
-/**/ static App application; // Application instance
-//
-//******************************************************************************
+static App application;
 
 // Push any input events into the queue
 static void update_input_devices() {
@@ -60,8 +55,10 @@ static void process_events() {
 
 //******************************************************************************
 // App startup
-void app::init() {
-	// Serial.begin(115200);
+namespace app {
+
+void init() {
+	Serial.begin(115200);
 
 	if (!sd_card::init()) {
 		Serial.println("SD card failed.");
@@ -75,12 +72,12 @@ void app::init() {
 	    limits::screen_height_px, std::uint16_t{0}, std::uint16_t{0});
 }
 
-// Main loop
-void app::loop() {
+void loop() {
 	update_input_devices();
 	process_events();
 	application.update();
 }
+} // namespace app
 //******************************************************************************
 
 namespace {
@@ -210,6 +207,51 @@ static void draw_keyboard() {
 	}
 }
 
+// delta is 1 or -1. returns true if a step was added or subtracted successfully
+static bool change_sequencer_length(ModulePosition seq_pos, int delta) {
+	if (delta > 0) {
+		auto step_pos = engine.add_sequencer_step(seq_pos);
+		if (!step_pos) {
+			return false;
+		}
+		display_engine.add_module(
+		    engine.get_module(*step_pos).get<Displayable>(), *step_pos);
+		return true;
+	} else if (delta < 0) {
+		auto step_pos = engine.remove_sequencer_step(seq_pos);
+		if (!step_pos) {
+			return false;
+		}
+		display_engine.reset(*step_pos);
+		display_engine.led_grid().clear();
+		draw_all_connections();
+		return true;
+	}
+	return false;
+}
+
+static bool change_keyboard_length(ModulePosition kbd_pos, int delta) {
+	if (delta > 0) {
+		auto key_pos = engine.add_keyboard_key(kbd_pos);
+		if (!key_pos) {
+			return false;
+		}
+		display_engine.add_module(
+		    engine.get_module(*key_pos).get<Displayable>(), *key_pos);
+		return true;
+	} else if (delta < 0) {
+		auto key_pos = engine.remove_keyboard_key(kbd_pos);
+		if (!key_pos) {
+			return false;
+		}
+		display_engine.reset(*key_pos);
+		display_engine.led_grid().clear();
+		draw_all_connections();
+		return true;
+	}
+	return false;
+}
+
 static bool is_in_module_grid(ModulePosition pos) {
 	return pos.value < config::bank_start_idx;
 }
@@ -235,6 +277,9 @@ template <typename Func> void for_all_modules(Func &&f) {
 static void load_modules(File &patch_file) {
 	ModulePosition pos{};
 	ModulePosition sequencer_pos{};
+	std::uint8_t cur_sequencer_step{};
+	ModulePosition keyboard_pos{};
+	std::uint8_t cur_keyboard_key{};
 
 	char line[limits::max_file_line_len + 1];
 	while (patch_file.available()) {
@@ -267,23 +312,38 @@ static void load_modules(File &patch_file) {
 				auto &m = engine.get_module(pos);
 
 				nst::invoke_if<Serializable>(m, [&patch_file](auto &module) {
-					module.deserialize(patch_file);
+					module.load(patch_file);
 				});
-
 				nst::invoke_if<Controllable>(m, [pos](auto &module) {
 					populate_ctrl_vals(module, pos);
 				});
 				if (type == module_type<Sequencer>) {
 					sequencer_pos = pos;
+					cur_sequencer_step = 0;
+				}
+				if (type == module_type<Keyboard>) {
+					keyboard_pos = pos;
+					cur_keyboard_key = 0;
 				}
 			}
 		}
-		// if (strncmp(line, "steps:", 6) == 0) {
-		// 	std::from_chars(line + 6, line + len, value);
-		// 	for (std::uint8_t n{}; n < value; ++n) {
-		//         change_sequencer_length(sequencer_pos, 1);
-		//     }
-		// }
+		// sequencer pos should be set by here
+		if (strncmp(line, "step:", 5) == 0) {
+			float amplitude;
+			if (parse_float(line + 6, line + len, amplitude) &&
+			    change_sequencer_length(sequencer_pos, 1)) {
+				auto &step_data = engine.sequencer_data(sequencer_pos).steps;
+				step_data[cur_sequencer_step++].step->set_amplitude(amplitude);
+			}
+		}
+		if (strncmp(line, "key:", 4) == 0) {
+			float amplitude;
+			if (parse_float(line + 5, line + len, amplitude) &&
+			    change_sequencer_length(sequencer_pos, 1)) {
+				auto &step_data = engine.sequencer_data(sequencer_pos).steps;
+				step_data[cur_sequencer_step++].step->set_amplitude(amplitude);
+			}
+		}
 	}
 }
 
@@ -331,6 +391,7 @@ static void load_connections(File &patch_file) {
 	};
 }
 
+// overwrites if file at 'path' already exists
 static bool save_patch(const char *path) {
 	SD.remove(path);
 	auto file = SD.open(path, FILE_WRITE);
@@ -342,17 +403,16 @@ static bool save_patch(const char *path) {
 
 	for_all_modules([&file](ModulePosition pos) {
 		const auto type = engine.get_module_type(pos);
+		if (type == module_type<SequencerStep>) {
+			return; // steps are recreated later
+		}
 		// header
 		file.printf("pos: %d\n", pos.value);
 		file.printf("type: %d\n", type.value);
 
-		if (type == module_type<Sequencer>) {
-			file.printf("steps: %d\n", engine.sequencer_data(pos).steps.size());
-		}
-
 		// per-module data
 		if (auto module = engine.get_module(pos).get_if<Serializable>()) {
-			module->serialize(file);
+			module->save(file);
 		}
 
 		file.print('\n');
@@ -442,7 +502,6 @@ static void start_delete_module_action(ModulePosition delete_pos,
 
 } // namespace
 
-// runs after input events are processed
 void App::update() {
 	if (app_state_ == State::KEYBOARD_INPUT) {
 
@@ -498,8 +557,6 @@ void App::handle_patch_modules_action(ModulePosition dst_pos,
 	}
 
 	if (!patch_modules_action.timeout(evt_time)) {
-		Serial.printf("handling patch action between %d and %d\n",
-		              src_pos.value, dst_pos.value);
 		if (!engine.connection_exists(src_pos, dst_pos)) {
 			engine.connect_first(src_pos, dst_pos);
 		} else {
@@ -511,30 +568,7 @@ void App::handle_patch_modules_action(ModulePosition dst_pos,
 	reset(patch_modules_action);
 }
 
-bool change_sequencer_length(ModulePosition seq_pos, int delta) {
-	if (delta > 0) {
-		auto step_pos = engine.add_sequencer_step(seq_pos);
-		if (!step_pos) {
-			return false;
-		}
-		display_engine.add_module(
-		    engine.get_module(*step_pos).get<Displayable>(), *step_pos);
-		return true;
-	} else if (delta < 0) {
-		auto step_pos = engine.remove_sequencer_step(seq_pos);
-		if (!step_pos) {
-			return false;
-		}
-		display_engine.reset(*step_pos);
-		display_engine.led_grid().clear();
-		draw_all_connections();
-		return true;
-	}
-	return false;
-}
-
 void App::handle_create_module_action(ModulePosition new_pos) {
-	Serial.println("handling create action");
 	const auto module_type = module_bank[create_module_action.bank_index].type;
 
 	if (create_module(module_type, new_pos)) {
@@ -550,7 +584,7 @@ void App::handle_keypad_press(KeypadEvent evt) {
 	const auto pos = key_num_to_pos(key_num);
 	const bool module_at_pos = is_in_module_grid(pos) && engine.has_module(pos);
 
-	auto press = [](Pressable &m) { m.on_rising_edge(); };
+	auto press = [](auto &m) { m.on_press(); };
 
 	switch (app_state_) {
 	case State::VIEW: {
@@ -603,10 +637,18 @@ void App::handle_keypad_press(KeypadEvent evt) {
 		constexpr static auto kbd_start = 16U;
 		constexpr static auto kbd_end = 56U;
 		if (key_num >= kbd_start && key_num < kbd_end) {
-			keyboard_input_buffer_.append(
-			    ui::KeyboardElement::key_label(key_num - kbd_start));
+			const auto c = ui::KeyboardElement::key_label(key_num - kbd_start);
+			if (strcmp(c, ">") == 0) {
+				Serial.printf("saving %s\n", keyboard_input_buffer_.data());
+				save_patch(keyboard_input_buffer_.data());
+				keyboard_input_buffer_ = "";
+				app_state_ = State::VIEW;
+				break;
+			}
+			keyboard_input_buffer_.append(c);
+			ui::clear_and_draw<ui::KeyboardElement>(
+			    display_engine.screen(), keyboard_input_buffer_.data());
 		}
-		Serial.println(keyboard_input_buffer_.data());
 		break;
 	}
 	};
@@ -646,16 +688,23 @@ void App::handle_keypad_release(KeypadEvent evt) {
 	const auto key_num = evt.data.key_num;
 	const auto pos = key_num_to_pos(key_num);
 
-	if (engine.has_module(pos)) {
-		nst::invoke_if<Pressable>(engine.get_module(pos),
-		                          [](auto &m) { m.on_falling_edge(); });
+	switch (app_state_) {
+	case State::EDIT: {
+		handle_delete_module_action(pos, evt.time);
 	}
-
-	handle_delete_module_action(pos, evt.time);
+	case State::VIEW: { // (fallthrough)
+		if (engine.has_module(pos)) {
+			nst::invoke_if<Pressable>(engine.get_module(pos),
+			                          [](auto &m) { m.on_release(); });
+		}
+		break;
+	}
+	default:
+		break;
+	};
 }
 
 void App::operator()(KeypadEvent evt) {
-	Serial.println(evt.data.key_num);
 	switch (evt.data.state) {
 	case KeypadEvent::State::PRESSED: {
 		handle_keypad_press(evt);
@@ -708,18 +757,17 @@ void App::operator()(ButtonEvent evt) {
 		}
 
 		case config::save_button_num: {
-			// app_state_ = State::KEYBOARD_INPUT;
-			// display_engine.led_grid().clear();
-			// draw_keyboard();
-			save_patch("hi");
+			app_state_ = State::KEYBOARD_INPUT;
+			display_engine.led_grid().clear();
+			draw_keyboard();
 			break;
 		}
 
 		case config::load_button_num: {
 			reset_selection();
 			reset(delete_module_action);
-			reset(patch_modules_action); // these are invalid after a new patch
-			                             // is loaded, so reset them
+			reset(patch_modules_action); // these are invalid after a new
+			                             // patch is loaded, so reset them
 			load_patch("hi");
 			break;
 		}

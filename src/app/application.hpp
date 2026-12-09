@@ -6,14 +6,12 @@
 #include "event.hpp"
 #include "module_bank.hpp"
 
-namespace sndbx::app {
+namespace sndbx {
 
+namespace app {
 void init();
 void loop();
-
-} // namespace sndbx::app
-
-namespace sndbx {
+} // namespace app
 
 class App {
   public:
@@ -24,17 +22,17 @@ class App {
 
   private:
 	enum class State { EDIT, VIEW, KEYBOARD_INPUT } app_state_;
-	std::size_t
-	    bank_window_{}; // the index into the module bank that should be
-	                    // displayed in the bottom left corner. bank can rotate
 	struct ModuleSelection {
 		ModuleView module;
 		ModulePosition pos;
 	};
+	std::size_t
+	    bank_window_{}; // the index into the module bank that should be
+	                    // displayed in the bottom left corner. bank can rotate
 	std::optional<ModuleSelection> selection_{};
-	std::optional<ModuleView> displaying_module_{};
-	nst::inplace_string<24> keyboard_input_buffer_{};
 	bool selection_locked_{};
+
+	nst::inplace_string<24> keyboard_input_buffer_{};
 
 	void handle_keypad_press(KeypadEvent evt);
 	void handle_keypad_release(KeypadEvent evt);

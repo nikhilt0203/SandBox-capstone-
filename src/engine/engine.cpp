@@ -67,11 +67,17 @@ bool disconnect(const Patchable &src, std::uint8_t output_idx,
 }
 } // namespace audio
 
+const ModuleView &Engine::get_module(ModulePosition pos) const {
+	return module_map_[pos];
+}
+
+ModuleView &Engine::get_module(ModulePosition pos) { return module_map_[pos]; }
+
 bool Engine::has_module(ModulePosition pos) {
 	return module_map_.is_occupied(pos);
 }
 
-ModuleType Engine::get_module_type(ModulePosition pos) {
+ModuleType Engine::get_module_type(ModulePosition pos) const {
 	return module_map_.get_module_type(pos);
 }
 
@@ -112,7 +118,14 @@ auto Engine::create_module(ModuleType type, ModulePosition pos)
 }
 
 void Engine::delete_module(ModulePosition pos) {
-	if (module_map_.get_module_type(pos) == module_type<Sequencer>) {
+	// remove the module's devices from the audio graph
+	if (auto m = get_module(pos).get_if<Patchable>()) {
+		m->unlink(audio_graph_);
+	}
+
+	const auto type = module_map_.get_module_type(pos);
+	if (type == module_type<Sequencer>) {
+		// delete child steps and update bookkeeping
 		auto it = std::find_if(
 		    sequencer_data_.begin(), sequencer_data_.end(),
 		    [pos](const auto &data) { return data.parent_pos == pos; });
@@ -122,6 +135,18 @@ void Engine::delete_module(ModulePosition pos) {
 			module_map_.remove(pos, module_pools::release);
 		}
 		sequencer_data_.erase(it);
+	}
+	if (type == module_type<Keyboard>) {
+		// delete child keys and update bookkeeping
+		auto it = std::find_if(
+		    keyboard_data_.begin(), keyboard_data_.end(),
+		    [pos](const auto &data) { return data.parent_pos == pos; });
+		assert(it != keyboard_data_.end());
+
+		for (const auto [_, pos] : it->keys) {
+			module_map_.remove(pos, module_pools::release);
+		}
+		keyboard_data_.erase(it);
 	}
 
 	module_map_.remove(pos, module_pools::release);
@@ -300,10 +325,11 @@ bool Engine::is_output_open(ModulePosition pos, std::uint8_t output_idx) {
 }
 
 SequencerData *Engine::get_sequencer(ModulePosition parent_pos) {
-	return std::find_if(sequencer_data_.begin(), sequencer_data_.end(),
-	                    [parent_pos](const auto &data) {
-		                    return data.parent_pos == parent_pos;
-	                    });
+	auto it = std::find_if(sequencer_data_.begin(), sequencer_data_.end(),
+	                       [parent_pos](const auto &data) {
+		                       return data.parent_pos == parent_pos;
+	                       });
+	return it != sequencer_data_.end() ? it : nullptr;
 }
 
 auto Engine::remove_sequencer_step(ModulePosition parent_pos)
@@ -315,11 +341,11 @@ auto Engine::remove_sequencer_step(ModulePosition parent_pos)
 	if (steps.is_empty()) {
 		return std::nullopt;
 	}
-	const auto step = seq_data->steps.pop();
-	delete_module(step.pos);
+	const auto step_pos = steps.pop().pos;
+	delete_module(step_pos);
 
 	seq_data->sequencer->remove_step();
-	return step.pos;
+	return step_pos;
 }
 
 auto Engine::add_sequencer_step(ModulePosition parent_pos)
@@ -334,7 +360,7 @@ auto Engine::add_sequencer_step(ModulePosition parent_pos)
 
 	const auto last_pos = steps.is_empty() ? parent_pos : steps.back().pos;
 	const auto new_pos =
-	    ModulePosition{last_pos.value + static_cast<std::uint8_t>(1)};
+	    ModulePosition(last_pos.value + 1); // narrowing ... oh well
 
 	if (module_map_.is_occupied(new_pos) ||
 	    new_pos.value >= config::bank_start_idx) {
@@ -351,6 +377,66 @@ auto Engine::add_sequencer_step(ModulePosition parent_pos)
 
 const SequencerData &Engine::sequencer_data(ModulePosition parent_pos) const {
 	for (const auto &data : sequencer_data_) {
+		if (data.parent_pos == parent_pos) {
+			return data;
+		}
+	}
+	nst::unreachable();
+}
+
+KeyboardData *Engine::get_keyboard(ModulePosition parent_pos) {
+	auto it = std::find_if(keyboard_data_.begin(), keyboard_data_.end(),
+	                       [parent_pos](const auto &data) {
+		                       return data.parent_pos == parent_pos;
+	                       });
+	return it != keyboard_data_.end() ? it : nullptr;
+}
+
+auto Engine::remove_keyboard_key(ModulePosition parent_pos)
+    -> std::optional<ModulePosition> {
+	auto kbd_data = get_keyboard(parent_pos);
+	assert(kbd_data);
+
+	auto &keys = kbd_data->keys;
+	if (keys.is_empty()) {
+		return std::nullopt;
+	}
+	const auto key_pos = keys.pop().pos;
+	delete_module(key_pos);
+
+	kbd_data->keyboard->remove_key();
+	return key_pos;
+}
+
+auto Engine::add_keyboard_key(ModulePosition parent_pos)
+    -> std::optional<ModulePosition> {
+	auto kbd_data = get_keyboard(parent_pos);
+	assert(kbd_data);
+
+	auto &keys = kbd_data->keys;
+	if (keys.is_full()) {
+		return std::nullopt;
+	}
+
+	const auto last_pos = keys.is_empty() ? parent_pos : keys.back().pos;
+	const auto new_pos =
+	    ModulePosition(last_pos.value + 1); // narrowing ... oh well
+
+	if (module_map_.is_occupied(new_pos) ||
+	    new_pos.value >= config::bank_start_idx) {
+		return std::nullopt;
+	}
+	auto key = create_module<KeyboardKey>(new_pos);
+	if (!key) {
+		return std::nullopt;
+	}
+	key->set_parent(kbd_data->keyboard);
+	keys.push_back(KeyboardKeyData{key, new_pos});
+	return new_pos;
+}
+
+const KeyboardData &Engine::keyboard_data(ModulePosition parent_pos) const {
+	for (const auto &data : keyboard_data_) {
 		if (data.parent_pos == parent_pos) {
 			return data;
 		}

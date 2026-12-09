@@ -16,7 +16,7 @@ class Controllable {
 		return num_ctrls_;
 	}
 
-	// Returns the new value (normalized)
+	// Returns the new value of the control normalized to [0.0, 1.0]
 	virtual float change_control(ControlChange cc) = 0;
 
   private:

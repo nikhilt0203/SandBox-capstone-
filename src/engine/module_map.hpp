@@ -10,6 +10,7 @@
 
 namespace sndbx {
 
+// Stores module information by position.
 template <typename TypeErasedWrapper, std::size_t Capacity> class ModuleMap {
   public:
 	template <class Module> void insert(Module *module, ModulePosition pos) {

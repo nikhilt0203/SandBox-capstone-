@@ -19,7 +19,9 @@ class Mixer : public Patchable, public Controllable, public Displayable {
 	constexpr static auto num_channels = 4U;
 
   public:
-	Mixer() : Patchable{num_channels, 1}, Controllable{4} {}
+	Mixer()
+	    : Patchable{num_channels, 1}, Controllable{4},
+	      Displayable{module_info<Mixer>} {}
 
 	bool link(AudioGraph &graph) override;
 	void unlink(AudioGraph &graph) override;
@@ -27,25 +29,15 @@ class Mixer : public Patchable, public Controllable, public Displayable {
 
 	float change_control(ControlChange cc) override;
 
-	const ModuleDisplayInfo &display_info() const override;
-
   private:
 	void update_gains();
 
-	constexpr static auto default_gain = ModuleParameter{0.0f, 1.0f, 0.5f};
+	AudioMixer4 mixer_;
+	nst::teensy::AudioID mixer_id_;
 
-	using ChannelGains = std::array<ModuleParameter<float>, num_channels>;
-
-	template <std::size_t... Is>
-	static ChannelGains make_gain_params(std::index_sequence<Is...>) {
-		return ChannelGains{(((void)Is, default_gain))...};
-	}
-
-	AudioMixer4 mix_;
-	nst::teensy::AudioID mix_id_;
-
-	ChannelGains channel_gains_{
-	    make_gain_params(std::make_index_sequence<num_channels>{})};
+	constexpr static auto gain_param = ModuleParameter{0.0f, 1.0f, 0.5f};
+	std::array<ModuleParameter<float>, num_channels> channel_gains_{
+	    gain_param, gain_param, gain_param, gain_param};
 
 	constexpr static auto gain_ctrl =
 	    ModuleControl{curves::gain_curve, &Mixer::update_gains};

@@ -9,8 +9,8 @@ class Serializable {
   public:
 	virtual ~Serializable() = default;
 
-	virtual void serialize(File &file) const = 0;
-	virtual void deserialize(File &file) = 0;
+	virtual void save(File &to) const = 0;
+	virtual void load(File &from) = 0;
 };
 
 template <typename... Params>
