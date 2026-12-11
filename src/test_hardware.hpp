@@ -7,8 +7,10 @@
 
 nst::teensy::TFT screen{sndbx::pinouts::tft_cs, sndbx::pinouts::tft_dc};
 nst::inplace_vector<nst::teensy::TrellisEvent, 10> queue;
+
 auto keypad =
     nst::teensy::make_multitrellis<sndbx::pinouts::trellis_addrs>(queue);
+
 auto leds = nst::teensy::TrellisLEDDisplay<Adafruit_MultiTrellis, 8, 8>{
     keypad.multitrellis()};
 

@@ -2,6 +2,8 @@
 
 #include "Fonts/FreeSansBoldOblique9pt7b.h"
 #include "config/pinouts.hpp"
+#include "engine/module_bank.hpp"
+#include "sandbox_logo_bitmap.hpp"
 
 namespace sndbx {
 
@@ -140,15 +142,13 @@ void DisplayEngine::display_module(const Engine &engine, ModulePosition pos) {
 	}
 
 	const auto &module = entry->module;
-	const auto &info = module.display_info();
 
 	const auto [input_colors, output_colors] =
 	    connected_module_colors(engine, pos);
 
-	const auto module_page = ui::ModuleDisplay{
-	    module.display_text(), info.ctrl_names,        info.in_names,
-	    info.out_names,        entry->ctrl_vals,       input_colors,
-	    output_colors,         screen_.current_frame()};
+	const auto module_page =
+	    ui::ModuleDisplay{module, entry->ctrl_vals, input_colors, output_colors,
+	                      screen_.current_frame()};
 
 	screen_.clear();
 	module_page.draw();
@@ -161,4 +161,54 @@ void DisplayEngine::update_module_ctrl(ModulePosition pos, std::size_t idx,
 	display_grid_[pos.value]->ctrl_vals[idx] = val;
 }
 
+void DisplayEngine::draw_led_keyboard() {
+	using namespace nst::teensy;
+	constexpr static auto key_color = ColorRGB{0x000606};
+	constexpr static auto lighter_key_color = ColorRGB{0x008888};
+	constexpr static auto number_key_color = ColorRGB{0x080808};
+	constexpr static auto backspc_key_color = ColorRGB{0x060626};
+	constexpr static auto enter_key_color = ColorRGB{0x008F00};
+	constexpr static auto esc_key_color = ColorRGB{0x8F0000};
+
+	constexpr static auto num_keys = 40U;
+	for (std::size_t key{}; key < num_keys; ++key) {
+		const auto color = [key]() {
+			if (key >= 26 && key < 37) {
+				return number_key_color;
+			}
+			switch (key) {
+			case 37:
+				return backspc_key_color;
+			case 38:
+				return enter_key_color;
+			case 39:
+				return esc_key_color;
+			}
+			return (key % 2 == 0) ? lighter_key_color : key_color;
+		}();
+
+		draw_led(limits::grid_cols * 2 + key, color);
+	}
+}
+
+void DisplayEngine::draw_module_bank(std::size_t window_start) {
+	for (std::size_t i{}; i < limits::grid_cols; ++i) {
+		if (i >= module_bank.size()) {
+			return;
+		}
+		const auto bank_idx = (window_start + i) % module_bank.size();
+		draw_led(config::bank_start_idx + i, module_bank[bank_idx].color);
+	}
+}
+
+void DisplayEngine::clear_module_bank() {
+	for (std::size_t i{config::bank_start_idx}; i < limits::grid_size; ++i) {
+		draw_led(i, 0);
+	}
+}
+
+void DisplayEngine::draw_splash_screen() {
+	draw_screen<ui::Bitmap>(logo_bitmap, limits::screen_width_px,
+	                        limits::screen_height_px, 0, 0);
+}
 } // namespace sndbx

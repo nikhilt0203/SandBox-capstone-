@@ -73,6 +73,9 @@ class KeyboardKey : public Controllable, public Displayable, public Pressable {
 	void set_amplitude(float value);
 
   private:
+	constexpr static auto pressed_color = nst::teensy::blend(
+	    module_info<KeyboardKey>.color, nst::teensy::ColorRGB{0xFF0066}, 0.5);
+
 	ModuleParameter<float> amplitude_{0.0f, 1.0f, 0.0f};
 	nst::teensy::ColorRGB led_color_{display_info().color};
 	Keyboard *parent_{};

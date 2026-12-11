@@ -1,4 +1,4 @@
-#include <nst/hardware/trellis.hpp>
+#include <nst/teensy/trellis.hpp>
 #include <vector>
 
 // ****************************************************************************

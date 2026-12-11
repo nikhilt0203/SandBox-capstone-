@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "led_frame.hpp"
-#include "nst/color.hpp"
 #include "trellis.hpp"
 
 namespace nst::teensy {

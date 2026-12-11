@@ -108,7 +108,6 @@ template <std::uint8_t I2CAddress, typename EventContainer> class Trellis {
 		detail::push_event(instance_->events_, e, instance_->board_num_);
 	}
 
-  private:
 	static inline Trellis *instance_{};
 
 	Adafruit_NeoTrellis trellis_{I2CAddress};
@@ -127,8 +126,6 @@ template <auto &I2CAddresses, typename EventContainer> class MultiTrellis {
 	    "Container must store TrellisEvent or another convertible type.");
 
   public:
-	using ContainerType = EventContainer;
-
 	/// @brief MultiTrellis constructor
 	/// @param events Reference to the external event queue.
 	/// @param board_num   Identifier. Only needed with multiple objects using

@@ -28,7 +28,7 @@ float Keyboard::change_control(ControlChange cc) {
 	case 2:
 		return normalized(slide_ms_ += 5 * cc.delta);
 	}
-    nst::unreachable();
+	nst::unreachable();
 }
 
 void Keyboard::add_key(KeyboardKey *k) { keys_.push_back(k); }
@@ -70,20 +70,20 @@ float KeyboardKey::change_control(ControlChange cc) {
 	return amplitude_;
 }
 
-nst::teensy::ColorRGB KeyboardKey::led_color() const {
-	return display_info().color * (amplitude_ + 0.1f);
-}
+nst::teensy::ColorRGB KeyboardKey::led_color() const { return led_color_; }
 
 void KeyboardKey::on_press() {
 	if (parent_) {
 		parent_->on_key_press(amplitude_);
 	}
+	led_color_ = pressed_color;
 }
 
 void KeyboardKey::on_release() {
 	if (parent_) {
 		parent_->on_key_release();
 	}
+	led_color_ = display_info().color * (amplitude_ + 0.1f);
 }
 
 float KeyboardKey::amplitude() const { return amplitude_; }

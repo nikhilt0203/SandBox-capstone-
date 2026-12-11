@@ -2,8 +2,7 @@
 #define SANDBOX_COLOR_TEXT_HPP_
 
 #include <cstdint>
-#include <nst/color.hpp>
-#include <string_view>
+#include <nst/teensy/color.hpp>
 
 // Data wrappers for text with color and/or size
 namespace sndbx {

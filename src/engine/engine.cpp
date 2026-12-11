@@ -1,7 +1,6 @@
 #include "engine.hpp"
 
 #include <algorithm>
-#include <tuple>
 
 #include "io/sd_card.hpp"
 #include "io/serializable.hpp"
@@ -325,11 +324,12 @@ bool Engine::is_output_open(ModulePosition pos, std::uint8_t output_idx) {
 }
 
 SequencerData *Engine::get_sequencer(ModulePosition parent_pos) {
-	auto it = std::find_if(sequencer_data_.begin(), sequencer_data_.end(),
-	                       [parent_pos](const auto &data) {
-		                       return data.parent_pos == parent_pos;
-	                       });
-	return it != sequencer_data_.end() ? it : nullptr;
+	for (auto &data : sequencer_data_) {
+		if (data.parent_pos == parent_pos) {
+			return &data;
+		}
+	}
+	return nullptr;
 }
 
 auto Engine::remove_sequencer_step(ModulePosition parent_pos)
@@ -385,11 +385,12 @@ const SequencerData &Engine::sequencer_data(ModulePosition parent_pos) const {
 }
 
 KeyboardData *Engine::get_keyboard(ModulePosition parent_pos) {
-	auto it = std::find_if(keyboard_data_.begin(), keyboard_data_.end(),
-	                       [parent_pos](const auto &data) {
-		                       return data.parent_pos == parent_pos;
-	                       });
-	return it != keyboard_data_.end() ? it : nullptr;
+	for (auto &data : keyboard_data_) {
+		if (data.parent_pos == parent_pos) {
+			return &data;
+		}
+	}
+	return nullptr;
 }
 
 auto Engine::remove_keyboard_key(ModulePosition parent_pos)

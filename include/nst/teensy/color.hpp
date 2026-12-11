@@ -3,8 +3,8 @@
 
 #include <cstdint>
 
-// Color structs for 565 and RGB format. Defines conversions between the two.
-// All functionality can (and should, if possible) be used at compile time
+// 565 and RGB format. Defines conversions between the two.
+// Fully constexpr-capable
 namespace nst::teensy {
 
 struct ColorRGB;

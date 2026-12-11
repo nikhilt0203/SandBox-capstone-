@@ -1,7 +1,7 @@
 #ifndef NST_LED_FRAME_HPP_
 #define NST_LED_FRAME_HPP_
 
-#include "nst/color.hpp"
+#include "nst/teensy/color.hpp"
 #include <array>
 #include <cstdint>
 

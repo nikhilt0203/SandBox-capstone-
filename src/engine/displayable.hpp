@@ -1,7 +1,7 @@
 #ifndef SANDBOX_DISPLAYABLE_HPP_
 #define SANDBOX_DISPLAYABLE_HPP_
 
-#include <nst/color.hpp>
+#include <nst/teensy/color.hpp>
 
 #include "module_display_info.hpp"
 #include "ui/ui_text.hpp"

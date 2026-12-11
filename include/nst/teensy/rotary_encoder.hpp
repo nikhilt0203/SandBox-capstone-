@@ -15,24 +15,17 @@ struct EncoderTurnEvent {
 	    : encoder_num{encoder_num}, delta{delta} {}
 };
 
-namespace detail {
-
-template <class EventContainer>
-inline constexpr bool can_hold_encoder_events_v =
-    std::is_constructible_v<typename EventContainer::value_type,
-                            EncoderTurnEvent>;
-
-} // namespace detail
-
 class RotaryEncoder {
   public:
 	RotaryEncoder(nst::pin pin1, nst::pin pin2, std::uint8_t encoder_num)
 	    : encoder_{pin1.num, pin2.num}, encoder_num_{encoder_num} {}
 
 	template <class EventQueue> void poll(EventQueue &queue) {
-		static_assert(detail::can_hold_encoder_events_v<EventQueue>,
+		static_assert(std::is_constructible_v<typename EventQueue::value_type,
+		                                      EncoderTurnEvent>,
 		              "Container must hold EncoderTurnEvent or another "
 		              "convertible type.");
+
 		const int cur_pos = read();
 		const auto delta = cur_pos - old_pos_;
 

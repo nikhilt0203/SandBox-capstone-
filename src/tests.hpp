@@ -1,7 +1,7 @@
 #ifndef SANDBOX_TESTS_HPP_
 #define SANDBOX_TESTS_HPP_
 
-#include "audio.hpp"
+#include "engine/audio.hpp"
 #include "modules/audio_out.hpp"
 #include "modules/oscillator.hpp"
 #include <nst/teensy/audio_graph.hpp>
@@ -87,17 +87,17 @@ void audio_out_test() {
 	osc.link(graph);
 	out.link(graph);
 	const auto osc_out = osc.patch_point(ModulePort{PortType::OUT});
-	const auto out_l = out.patch_point(ModulePort{PortType::IN});
+	const auto out_in = out.patch_point(ModulePort{PortType::IN});
 
 	// Serial.println(out_r.id);
 	// Serial.println(out_r.port);
 
 	constexpr static auto ms = 1500;
 	while (true) {
-		audio::connect(osc_out, out_l, graph);
+		audio::connect(osc_out, out_in, graph);
 		// Serial.println(graph.patches().size());
 		delay(ms);
-		audio::disconnect(osc_out, out_l, graph);
+		audio::disconnect(osc_out, out_in, graph);
 		// Serial.println(graph.patches().size());
 		delay(ms);
 		// assert(graph.connect(osc_out.id, out_id));

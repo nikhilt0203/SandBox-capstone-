@@ -9,18 +9,17 @@ namespace sndbx {
 
 class Controllable {
   public:
-	explicit Controllable(std::size_t num_ctrls) : num_ctrls_{num_ctrls} {}
+	explicit Controllable(std::uint8_t num_ctrls) : num_ctrls_{num_ctrls} {}
 	virtual ~Controllable() = default;
-
-	[[nodiscard]] std::size_t num_controls() const noexcept {
-		return num_ctrls_;
-	}
 
 	// Returns the new value of the control normalized to [0.0, 1.0]
 	virtual float change_control(ControlChange cc) = 0;
+	[[nodiscard]] std::uint8_t num_controls() const noexcept {
+		return num_ctrls_;
+	}
 
   private:
-	std::size_t num_ctrls_;
+	std::uint8_t num_ctrls_;
 };
 
 } // namespace sndbx

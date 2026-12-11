@@ -21,17 +21,6 @@ using LEDGrid =
 
 namespace ui {
 
-template <typename Element, typename Display, typename... Args>
-void draw(Display &d, Args &&...args) {
-	Element{std::forward<Args>(args)..., d.current_frame()}.draw();
-}
-
-template <typename Element, typename Display, typename... Args>
-void clear_and_draw(Display &d, Args &&...args) {
-	d.clear();
-	Element{std::forward<Args>(args)..., d.current_frame()}.draw();
-}
-
 template <typename Display> void clear(Display &d) { d.clear(); }
 
 inline void print(Screen &s, ColoredText text, std::uint32_t size = 4,
@@ -70,6 +59,25 @@ class DisplayEngine {
 	[[nodiscard]] const auto &screen() const { return screen_; }
 	[[nodiscard]] auto &led_grid() { return led_grid_; }
 	[[nodiscard]] auto &screen() { return screen_; }
+
+	void clear_screen() { screen_.clear(); }
+	void clear_led_grid() { led_grid_.clear(); }
+
+	template <typename Element, typename... Args>
+	void draw_led_grid(Args &&...args) {
+		Element(std::forward<Args>(args)..., led_grid_.current_frame()).draw();
+	}
+
+	template <typename Element, typename... Args>
+	void draw_screen(Args &&...args) {
+		Element(std::forward<Args>(args)..., screen_.current_frame()).draw();
+	}
+
+    void draw_splash_screen();
+	void draw_led_keyboard();
+
+	void draw_module_bank(std::size_t window_start);
+	void clear_module_bank();
 
   private:
 	using ConnectionPath =

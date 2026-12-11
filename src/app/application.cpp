@@ -12,7 +12,6 @@
 #include "engine/display_engine.hpp"
 #include "engine/engine.hpp"
 #include "io/sd_card.hpp"
-#include "sandbox_logo_bitmap.hpp"
 
 namespace sndbx {
 namespace {
@@ -29,7 +28,7 @@ static auto buttons = make_button_array(pinouts::button_pins);
 
 // App core
 static Engine engine;
-static DisplayEngine display_engine{keypad.multitrellis()};
+static DisplayEngine display{keypad.multitrellis()};
 
 static App application;
 
@@ -67,9 +66,8 @@ void init() {
 	audio::allocate_blocks();
 	audio::enable_audio_shield(0.1);
 
-	ui::clear_and_draw<ui::Bitmap>(
-	    display_engine.screen(), logo_bitmap, limits::screen_width_px,
-	    limits::screen_height_px, std::uint16_t{0}, std::uint16_t{0});
+	display.clear_screen();
+	display.draw_splash_screen();
 }
 
 void loop() {
@@ -100,15 +98,15 @@ static void display_error(sndbx::Error e) {
 	}();
 
 	if (!msg.empty()) {
-		ui::clear_and_draw<ui::ErrorDisplay>(display_engine.screen(),
-		                                     msg.data());
+		display.clear_screen();
+		display.draw_screen<ui::ErrorDisplay>(msg.data());
 	}
 }
 
 static void populate_ctrl_vals(Controllable &module, ModulePosition pos) {
 	for (std::size_t i{}; i < module.num_controls(); ++i) {
 		const ControlChange dummy{i, 0};
-		display_engine.update_module_ctrl(pos, i, module.change_control(dummy));
+		display.update_module_ctrl(pos, i, module.change_control(dummy));
 	}
 }
 
@@ -119,7 +117,7 @@ static bool create_module(ModuleType type, ModulePosition pos) {
 		return false;
 	}
 	nst::invoke_if<Displayable>(*result, [pos](const auto &module) {
-		display_engine.add_module(module, pos);
+		display.add_module(module, pos);
 	});
 	nst::invoke_if<Controllable>(*result, [pos](auto &module) {
 		// initialize control values
@@ -131,15 +129,19 @@ static bool create_module(ModuleType type, ModulePosition pos) {
 static void delete_module(ModulePosition pos) {
 	if (engine.get_module_type(pos) == module_type<Sequencer>) {
 		for (const auto [_, pos] : engine.sequencer_data(pos).steps) {
-			display_engine.reset(pos);
+			display.reset(pos);
 		}
 	}
 	engine.delete_module(pos);
-	display_engine.reset(pos);
+	display.reset(pos);
 }
 
 static void draw_frame(const Animatable &m) {
-	m.draw(display_engine.screen().current_frame());
+	m.draw(display.screen().current_frame());
+}
+
+static void draw_module_bank_entry(const ModuleBankEntry &e) {
+    display.draw_screen<ui::BankDisplayPage>(e.name, e.description, e.color);
 }
 
 static void draw_all_connections() {
@@ -151,59 +153,7 @@ static void draw_all_connections() {
 			return d ? (d->led_color() * 0.08f) // dimmer source module color
 			         : nst::teensy::ColorRGB{0x111111};
 		}();
-		display_engine.draw_connection(src_pos, c.dst_pos, path_color);
-	}
-}
-
-static void draw_module_bank(std::size_t window_start) {
-	for (std::size_t i{}; i < limits::grid_cols; ++i) {
-		if (i >= module_bank.size()) {
-			return;
-		}
-		const auto bank_idx = (window_start + i) % module_bank.size();
-		display_engine.draw_led(config::bank_start_idx + i,
-		                        module_bank[bank_idx].color);
-	}
-}
-
-static void clear_module_bank() {
-	for (std::size_t i{config::bank_start_idx}; i < limits::grid_size; ++i) {
-		display_engine.draw_led(i, 0);
-	}
-}
-
-static void draw_module_bank_entry(const ModuleBankEntry &e) {
-	ui::clear_and_draw<ui::BankDisplayPage>(display_engine.screen(), e.name,
-	                                        e.description, e.color);
-}
-
-static void draw_keyboard() {
-	using namespace nst::teensy;
-	constexpr static auto key_color = ColorRGB{0x000606};
-	constexpr static auto lighter_key_color = ColorRGB{0x008888};
-	constexpr static auto number_key_color = ColorRGB{0x080808};
-	constexpr static auto backspc_key_color = ColorRGB{0x060626};
-	constexpr static auto enter_key_color = ColorRGB{0x008F00};
-	constexpr static auto esc_key_color = ColorRGB{0x8F0000};
-
-	constexpr static auto num_keys = 40U;
-	for (std::size_t key{}; key < num_keys; ++key) {
-		const auto color = [key]() {
-			if (key >= 26 && key < 37) {
-				return number_key_color;
-			}
-			switch (key) {
-			case 37:
-				return backspc_key_color;
-			case 38:
-				return enter_key_color;
-			case 39:
-				return esc_key_color;
-			}
-			return (key % 2 == 0) ? lighter_key_color : key_color;
-		}();
-
-		display_engine.draw_led(limits::grid_cols * 2 + key, color);
+		display.draw_connection(src_pos, c.dst_pos, path_color);
 	}
 }
 
@@ -214,16 +164,16 @@ static bool change_sequencer_length(ModulePosition seq_pos, int delta) {
 		if (!step_pos) {
 			return false;
 		}
-		display_engine.add_module(
-		    engine.get_module(*step_pos).get<Displayable>(), *step_pos);
+		display.add_module(engine.get_module(*step_pos).get<Displayable>(),
+		                   *step_pos);
 		return true;
 	} else if (delta < 0) {
 		auto step_pos = engine.remove_sequencer_step(seq_pos);
 		if (!step_pos) {
 			return false;
 		}
-		display_engine.reset(*step_pos);
-		display_engine.led_grid().clear();
+		display.reset(*step_pos);
+		display.clear_led_grid();
 		draw_all_connections();
 		return true;
 	}
@@ -236,16 +186,16 @@ static bool change_keyboard_length(ModulePosition kbd_pos, int delta) {
 		if (!key_pos) {
 			return false;
 		}
-		display_engine.add_module(
-		    engine.get_module(*key_pos).get<Displayable>(), *key_pos);
+		display.add_module(engine.get_module(*key_pos).get<Displayable>(),
+		                   *key_pos);
 		return true;
 	} else if (delta < 0) {
 		auto key_pos = engine.remove_keyboard_key(kbd_pos);
 		if (!key_pos) {
 			return false;
 		}
-		display_engine.reset(*key_pos);
-		display_engine.led_grid().clear();
+		display.reset(*key_pos);
+		display.clear_led_grid();
 		draw_all_connections();
 		return true;
 	}
@@ -438,7 +388,7 @@ static void load_patch(const char *path) {
 		return;
 	}
 	for_all_modules([](auto pos) { delete_module(pos); });
-	display_engine.led_grid().clear();
+	display.clear_led_grid();
 
 	load_modules(patch_file);
 	load_connections(patch_file);
@@ -507,19 +457,19 @@ void App::update() {
 	if (app_state_ == State::KEYBOARD_INPUT) {
 
 	} else {
-		display_engine.draw_modules();
+		display.draw_modules();
 		if (selection_) {
 			const auto &selected = selection_->module;
 			selected.holds<Animatable>()
 			    ? draw_frame(selected.get<Animatable>())
-			    : display_engine.display_module(engine, selection_->pos);
+			    : display.display_module(engine, selection_->pos);
 		}
 		if (app_state_ == State::EDIT) {
-			draw_module_bank(bank_window_);
+			display.draw_module_bank(bank_window_);
 		}
 	}
 
-	display_engine.render_frame();
+	display.render_frame();
 }
 
 const ModuleBankEntry &App::bank_entry(ModulePosition bank_pos) {
@@ -532,7 +482,7 @@ void App::rotate_module_bank(std::int8_t amt) {
 	const int next =
 	    (static_cast<int>(bank_window_) + static_cast<int>(amt) + max) % max;
 	bank_window_ = static_cast<size_t>(next);
-	draw_module_bank(bank_window_);
+	display.draw_module_bank(bank_window_);
 }
 
 void App::select_module(ModuleView module, ModulePosition pos) {
@@ -563,7 +513,7 @@ void App::handle_patch_modules_action(ModulePosition dst_pos,
 			engine.connect_first(src_pos, dst_pos);
 		} else {
 			engine.disconnect_first(src_pos, dst_pos);
-			display_engine.led_grid().clear();
+			display.clear_led_grid();
 		}
 		draw_all_connections();
 	}
@@ -595,7 +545,7 @@ void App::handle_keypad_press(KeypadEvent evt) {
 			nst::invoke_if<Pressable>(module, press);
 			select_module(module, pos);
 		} else {
-			display_engine.screen().clear();
+			display.clear_screen();
 			reset_selection();
 		}
 		break;
@@ -645,11 +595,13 @@ void App::handle_keypad_press(KeypadEvent evt) {
 				save_patch(keyboard_input_buffer_.data());
 				keyboard_input_buffer_ = "";
 				app_state_ = State::VIEW;
+				display.clear_led_grid();
 				break;
 			}
 			keyboard_input_buffer_.append(c);
-			ui::clear_and_draw<ui::KeyboardElement>(
-			    display_engine.screen(), keyboard_input_buffer_.data());
+			display.clear_screen();
+			display.draw_screen<ui::KeyboardElement>(
+			    keyboard_input_buffer_.data());
 		}
 		break;
 	}
@@ -677,8 +629,8 @@ void App::handle_delete_module_action(ModulePosition pos,
 		reset_selection();
 		reset(patch_modules_action); // may hold a position that's now empty
 
-		display_engine.led_grid().clear();
-		display_engine.screen().clear();
+		display.clear_led_grid();
+		display.clear_screen();
 		draw_all_connections();
 		break;
 	}
@@ -740,8 +692,7 @@ void App::operator()(KnobEvent evt) {
 			return;
 		}
 	}
-	display_engine.update_module_ctrl(pos, cc.index,
-	                                  module->change_control(cc));
+	display.update_module_ctrl(pos, cc.index, module->change_control(cc));
 }
 
 void App::operator()(ButtonEvent evt) {
@@ -751,7 +702,7 @@ void App::operator()(ButtonEvent evt) {
 		case config::mode_button_num: {
 			if (app_state_ == State::EDIT) {
 				app_state_ = State::VIEW;
-				clear_module_bank();
+				display.clear_module_bank();
 			} else if (app_state_ == State::VIEW) {
 				app_state_ = State::EDIT;
 			}
@@ -760,8 +711,8 @@ void App::operator()(ButtonEvent evt) {
 
 		case config::save_button_num: {
 			app_state_ = State::KEYBOARD_INPUT;
-			display_engine.led_grid().clear();
-			draw_keyboard();
+			display.clear_led_grid();
+			display.draw_led_keyboard();
 			break;
 		}
 

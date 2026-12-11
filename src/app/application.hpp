@@ -1,10 +1,11 @@
 #ifndef SANDBOX_APP_HPP_
 #define SANDBOX_APP_HPP_
 
+#include "engine/module_bank.hpp"
 #include "engine/module_position.hpp"
 #include "engine/module_view.hpp"
 #include "event.hpp"
-#include "module_bank.hpp"
+#include <nst/inplace_string.hpp>
 
 namespace sndbx {
 
