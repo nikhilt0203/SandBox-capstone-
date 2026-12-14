@@ -19,7 +19,8 @@ inline constexpr auto module_info<Envelope> =
 class Envelope : public Patchable,
                  public Controllable,
                  public Displayable,
-                 public Pressable {
+                 public Pressable,
+                 public Serializable {
 	using Self = Envelope;
 
   public:
@@ -33,6 +34,9 @@ class Envelope : public Patchable,
 	float change_control(ControlChange cc) override;
 
 	nst::teensy::ColorRGB led_color() const override;
+
+	void save(File &file) const override;
+	void load(File &file) override;
 
 	void on_press() override;
 	void on_release() override;
@@ -59,12 +63,10 @@ class Envelope : public Patchable,
 
 	Parameter attack_ms_{0.0f, 500.0f, 10.0f};
 	Parameter decay_ms_{0.0f, 500.0f, 35.0f};
-	Parameter sustain_ms_{0.0f, 1.0f, 0.0f};
+	Parameter sustain_{0.0f, 1.0f, 0.2f};
 	Parameter release_ms_{0.0f, 500.0f, 100.0f};
 
 	constexpr static auto ms_curve = curves::linear<float, 5>;
-	constexpr static auto sustain_curve =
-	    curves::linear<float, nst::percent<25>>;
 
 	constexpr static auto attack_ctrl =
 	    ModuleControl{ms_curve, &Self::update_attack};
@@ -73,7 +75,7 @@ class Envelope : public Patchable,
 	    ModuleControl{ms_curve, &Self::update_decay};
 
 	constexpr static auto sustain_ctrl =
-	    ModuleControl{sustain_curve, &Self::update_sustain};
+	    ModuleControl{curves::gain_curve, &Self::update_sustain};
 
 	constexpr static auto release_ctrl =
 	    ModuleControl{ms_curve, &Self::update_release};

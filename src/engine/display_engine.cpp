@@ -19,26 +19,30 @@ auto to_index(T row, T col) {
 	return row * limits::grid_cols + col;
 }
 
-using PortColors = std::array<nst::teensy::ColorRGB, limits::max_in_ports>;
-
-auto connected_module_colors(const Engine &e, ModulePosition pos) {
-	PortColors input_colors;
-	PortColors output_colors;
-
+auto input_colors(const Engine &e, ModulePosition pos) {
+	std::array<nst::teensy::ColorRGB, limits::max_in_ports> in_colors{};
 	for (auto &c : e.connections()) {
 		if (c.dst_pos == pos) {
 			const auto &m = e.get_module(c.src_pos);
 			if (auto d = m.get_if<Displayable>()) {
-				input_colors[c.input_idx] = d->led_color();
-			}
-		} else if (c.src_pos == pos) {
-			const auto &m = e.get_module(c.dst_pos);
-			if (auto d = m.get_if<Displayable>()) {
-				output_colors[c.output_idx] = d->led_color();
+				in_colors[c.input_idx] = d->led_color();
 			}
 		}
 	}
-	return std::pair{input_colors, output_colors};
+	return in_colors;
+}
+
+auto output_colors(const Engine &e, ModulePosition pos) {
+	std::array<nst::teensy::ColorRGB, limits::max_in_ports> out_colors{};
+	for (auto &c : e.connections()) {
+		if (c.src_pos == pos) {
+			const auto &m = e.get_module(c.dst_pos);
+			if (auto d = m.get_if<Displayable>()) {
+				out_colors[c.output_idx] = d->led_color();
+			}
+		}
+	}
+	return out_colors;
 }
 
 void init_canvas(GFXcanvas16 &c) { c.setFont(&FreeSansBoldOblique9pt7b); }
@@ -94,11 +98,15 @@ void DisplayEngine::draw_led(std::size_t index, nst::teensy::ColorRGB color) {
 	led_grid_.draw_pixel(index, color * led_brightness_);
 }
 
+void DisplayEngine::led_brightness(float percent) {
+	led_brightness_ = std::clamp(percent, 0.0f, 1.0f);
+}
 void DisplayEngine::draw_connection(ModulePosition src, ModulePosition dst,
                                     nst::teensy::ColorRGB color) {
-	auto draw_path = [this, color](const auto &path) {
+	constexpr static auto path_color = nst::teensy::ColorRGB{0xFFFFFF} * 0.1f;
+	auto draw_path = [this](const auto &path) {
 		for (auto idx : path) {
-			led_grid_.draw_pixel(idx, color * led_brightness_);
+			led_grid_.draw_pixel(idx, path_color * led_brightness_);
 		}
 	};
 
@@ -143,15 +151,43 @@ void DisplayEngine::display_module(const Engine &engine, ModulePosition pos) {
 
 	const auto &module = entry->module;
 
-	const auto [input_colors, output_colors] =
-	    connected_module_colors(engine, pos);
-
-	const auto module_page =
-	    ui::ModuleDisplay{module, entry->ctrl_vals, input_colors, output_colors,
-	                      screen_.current_frame()};
+	const auto in_colors = input_colors(engine, pos);
+	const auto out_colors = output_colors(engine, pos);
 
 	screen_.clear();
-	module_page.draw();
+	draw_screen<ui::ModuleDisplay>(module, entry->ctrl_vals, in_colors,
+	                               out_colors);
+}
+
+void DisplayEngine::display_patch(const Engine &e, ModulePosition src,
+                                  std::uint8_t out, ModulePosition dst,
+                                  std::uint8_t in) {
+	const auto in_colors = input_colors(e, dst);
+	const auto out_colors = output_colors(e, src);
+	clear_screen();
+	draw_screen<ui::PatchDisplayPage>(
+	    ui::PatchDisplayPage::Fields{.src = display_grid_[src.value]->module,
+	                                 .dst = display_grid_[dst.value]->module,
+	                                 .out_colors = out_colors,
+	                                 .in_colors = in_colors,
+	                                 .out_port = out,
+	                                 .in_port = in,
+	                                 .is_patched = true});
+}
+void DisplayEngine::display_unpatch(const Engine &e, ModulePosition src,
+                                    std::uint8_t out, ModulePosition dst,
+                                    std::uint8_t in) {
+	const auto in_colors = input_colors(e, dst);
+	const auto out_colors = output_colors(e, src);
+	clear_screen();
+	draw_screen<ui::PatchDisplayPage>(
+	    ui::PatchDisplayPage::Fields{.src = display_grid_[src.value]->module,
+	                                 .dst = display_grid_[dst.value]->module,
+	                                 .out_colors = out_colors,
+	                                 .in_colors = in_colors,
+	                                 .out_port = out,
+	                                 .in_port = in,
+	                                 .is_patched = false});
 }
 
 void DisplayEngine::update_module_ctrl(ModulePosition pos, std::size_t idx,

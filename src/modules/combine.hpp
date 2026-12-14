@@ -14,10 +14,11 @@ inline constexpr auto module_info<DigitalCombine> =
 
 class DigitalCombine : public Patchable,
                        public Controllable,
-                       public Displayable {
+                       public Displayable,
+                       public Serializable {
   public:
 	DigitalCombine()
-	    : Patchable{2, 1}, Controllable{4},
+	    : Patchable{2, 1}, Controllable{1},
 	      Displayable{module_info<DigitalCombine>} {}
 
 	bool link(AudioGraph &graph) override {
@@ -35,16 +36,22 @@ class DigitalCombine : public Patchable,
 		return mode_ctrl.change(*this, mode_, cc.delta);
 	}
 
+	void save(File &file) const override { save_params(file, mode_); }
+	void load(File &file) override {
+		load_params(file, mode_);
+		update_combine_mode();
+	}
+
   private:
-	void update_mode() { combine_.setCombineMode(mode_); }
+	void update_combine_mode() { combine_.setCombineMode(mode_); }
 
 	AudioEffectDigitalCombine combine_;
 	nst::teensy::AudioID combine_id_;
 
 	ModuleParameter<int, WrapAtBounds> mode_{0, 4, 0};
 
-	constexpr static auto mode_ctrl =
-	    ModuleControl{curves::linear<int>, &DigitalCombine::update_mode};
+	constexpr static auto mode_ctrl = ModuleControl{
+	    curves::linear<int>, &DigitalCombine::update_combine_mode};
 };
 
 } // namespace sndbx

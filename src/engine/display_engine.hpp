@@ -44,6 +44,10 @@ class DisplayEngine {
 	                     nst::teensy::ColorRGB color);
 
 	void display_module(const Engine &e, ModulePosition pos);
+	void display_patch(const Engine &e, ModulePosition src, std::uint8_t out,
+	                   ModulePosition dst, std::uint8_t in);
+	void display_unpatch(const Engine &e, ModulePosition src, std::uint8_t out,
+	                     ModulePosition dst, std::uint8_t in);
 
 	void add_module(const Displayable &module, ModulePosition pos);
 
@@ -73,11 +77,13 @@ class DisplayEngine {
 		Element(std::forward<Args>(args)..., screen_.current_frame()).draw();
 	}
 
-    void draw_splash_screen();
+	void draw_splash_screen();
 	void draw_led_keyboard();
 
 	void draw_module_bank(std::size_t window_start);
 	void clear_module_bank();
+
+    void led_brightness(float percent);
 
   private:
 	using ConnectionPath =
@@ -96,7 +102,7 @@ class DisplayEngine {
 	std::array<std::optional<DisplayEntry>, limits::grid_size> display_grid_{};
 	Screen screen_;
 	LEDGrid led_grid_;
-	float led_brightness_{0.5};
+	float led_brightness_{0.5f};
 };
 
 } // namespace sndbx

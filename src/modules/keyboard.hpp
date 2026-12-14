@@ -1,7 +1,6 @@
 #ifndef SANDBOX_KEYBOARD_HPP_
 #define SANDBOX_KEYBOARD_HPP_
 
-#include "audio/audio_trigger_out.hpp"
 #include "engine/module_lib.hpp"
 
 namespace sndbx {
@@ -11,8 +10,9 @@ class KeyboardKey;
 enum class Scale { MAJOR, MINOR, MAJOR_PENT, MINOR_PENT, CHROMATIC };
 
 template <>
-inline constexpr auto module_info<Keyboard> = ModuleDisplayInfo{
-    "keyboard", "cv source", {"keys", "scale"}, {}, {"out"}, 0x00FA67};
+inline constexpr auto module_info<Keyboard> =
+    ModuleDisplayInfo{"keyboard", "cv source",    {"keys", "scale", "slide"},
+                      {},         {"out", "trg"}, 0x00FA67};
 
 class Keyboard : public Patchable,
                  public Controllable,
@@ -20,7 +20,7 @@ class Keyboard : public Patchable,
                  public Serializable {
   public:
 	Keyboard()
-	    : Patchable{0, 1}, Controllable{2}, Displayable{module_info<Keyboard>} {
+	    : Patchable{0, 2}, Controllable{3}, Displayable{module_info<Keyboard>} {
 	}
 
 	bool link(AudioGraph &graph) override;
@@ -45,7 +45,7 @@ class Keyboard : public Patchable,
 
 	AudioSynthWaveformDc dc_out_;
 	nst::teensy::AudioID dc_out_id_;
-	AudioTriggerOutput trig_out_;
+	AudioSynthWaveformDc trig_out_;
 	nst::teensy::AudioID trig_out_id_;
 
 	ModuleParameter<int, WrapAtBounds> scale_{0, 4, 0};
@@ -59,7 +59,7 @@ inline constexpr auto module_info<KeyboardKey> =
 
 class KeyboardKey : public Controllable, public Displayable, public Pressable {
   public:
-	KeyboardKey() : Controllable{1}, Displayable{module_info<KeyboardKey>} {}
+	KeyboardKey();
 
 	void set_parent(Keyboard *parent);
 
@@ -73,12 +73,14 @@ class KeyboardKey : public Controllable, public Displayable, public Pressable {
 	void set_amplitude(float value);
 
   private:
+	void update_led_color();
 	constexpr static auto pressed_color = nst::teensy::blend(
 	    module_info<KeyboardKey>.color, nst::teensy::ColorRGB{0xFF0066}, 0.5);
 
 	ModuleParameter<float> amplitude_{0.0f, 1.0f, 0.0f};
-	nst::teensy::ColorRGB led_color_{display_info().color};
+	nst::teensy::ColorRGB led_color_;
 	Keyboard *parent_{};
+	bool pressed_{};
 };
 } // namespace sndbx
 

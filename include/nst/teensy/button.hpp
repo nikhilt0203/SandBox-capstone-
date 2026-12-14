@@ -48,6 +48,7 @@ class Button {
 		} else if (was_pressed && !is_pressed) {
 			push_event(queue, ButtonEvent::Edge::RELEASED);
 		}
+        delay(5);
 	}
 
 	[[nodiscard]] constexpr auto button_num() const { return button_num_; }

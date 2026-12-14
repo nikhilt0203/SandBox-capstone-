@@ -37,7 +37,7 @@ float Envelope::change_control(ControlChange cc) {
 	case 1:
 		return decay_ctrl.change(*this, decay_ms_, cc.delta);
 	case 2:
-		return sustain_ctrl.change(*this, sustain_ms_, cc.delta);
+		return sustain_ctrl.change(*this, sustain_, cc.delta);
 	case 3:
 		return release_ctrl.change(*this, release_ms_, cc.delta);
 	}
@@ -45,6 +45,17 @@ float Envelope::change_control(ControlChange cc) {
 }
 
 nst::teensy::ColorRGB Envelope::led_color() const { return led_color_; }
+
+void Envelope::save(File &file) const {
+	save_params(file, attack_ms_, decay_ms_, sustain_, release_ms_);
+}
+void Envelope::load(File &file) {
+	load_params(file, attack_ms_, decay_ms_, sustain_, release_ms_);
+	update_attack();
+	update_decay();
+	update_release();
+	update_sustain();
+}
 
 void Envelope::trigger(AudioEdge e) {
 	switch (e) {
@@ -64,7 +75,7 @@ void Envelope::on_release() { trigger(AudioEdge::FALLING_EDGE); }
 
 void Envelope::update_attack() { env_.attack(attack_ms_); }
 void Envelope::update_decay() { env_.decay(decay_ms_); }
-void Envelope::update_sustain() { env_.sustain(sustain_ms_); }
+void Envelope::update_sustain() { env_.sustain(sustain_); }
 void Envelope::update_release() { env_.release(release_ms_); }
 
 } // namespace sndbx

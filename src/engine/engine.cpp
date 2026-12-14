@@ -99,6 +99,14 @@ auto Engine::create_module(ModuleType type, ModulePosition pos)
 		sequencer_data_.emplace_back(seq, pos);
 		break;
 	}
+    case module_type<Keyboard>.value: {
+		auto kbd = create_module<Keyboard>(pos);
+		if (!kbd) {
+			return Error::MODULE_POOL_EXHAUSTED;
+		}
+		keyboard_data_.emplace_back(kbd, pos);
+		break;
+	}
 	default: {
 		if (!create_module_impl(type, pos, ModuleTypes::index_sequence{})) {
 			return Error::MODULE_POOL_EXHAUSTED;

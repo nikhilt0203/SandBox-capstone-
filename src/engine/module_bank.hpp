@@ -18,7 +18,7 @@ namespace detail {
 template <std::size_t... Is>
 inline constexpr auto make_module_bank(std::index_sequence<Is...>) {
 	return std::array<ModuleBankEntry, ModuleBankTypes::size>{[]() {
-		using Module = ModuleTypes::get<Is>;
+		using Module = ModuleBankTypes::get<Is>;
 		return ModuleBankEntry{module_type<Module>, module_info<Module>.name,
 		                       module_info<Module>.description,
 		                       module_info<Module>.color};

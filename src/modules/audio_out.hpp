@@ -41,7 +41,7 @@ class AudioOut : public Patchable,
 	nst::teensy::AudioID i2s_id_;
 	nst::teensy::AudioID amp_id_;
 
-	ModuleParameter<float> gain_{0.0f, 1.0f, 0.5f};
+	ModuleParameter<float> gain_{0.0f, 0.5, 0.1f};
 
 	constexpr static ModuleControl gain_ctrl{curves::gain_curve,
 	                                         &AudioOut::update_gain};

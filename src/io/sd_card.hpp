@@ -13,13 +13,17 @@ void for_each_in_directory(const char *path, Func &&f) {
 	if (!SD.exists(path)) {
 		return;
 	}
-	auto dir = SD.open(path, FILE_READ);
-	auto file = dir.openNextFile();
 
-	while (file) {
-		std::forward<Func>(f)(file);
-		file = dir.openNextFile();
+	auto dir = SD.open(path, FILE_READ);
+	if (!dir || !dir.isDirectory()) {
+		return;
 	}
+
+	while (auto file = dir.openNextFile()) {
+		std::forward<Func>(f)(file);
+		file.close();
+	}
+	dir.close();
 }
 
 // Func takes (const char *, std::size_t). first param is the line, second is
@@ -33,6 +37,32 @@ template <typename Func> void for_each_line(File &file, Func &&f) {
 		std::forward<Func>(f)((const char *)line, len);
 	}
 }
+
+// rewind the directory and iterate to the file at index 'index'
+inline bool get_file_at(File &dir, std::size_t index, char *buffer,
+                        std::size_t size) {
+	dir.rewindDirectory();
+
+	std::size_t cur{};
+	while (auto file = dir.openNextFile()) {
+		if (!file.isDirectory()) {
+			if (cur == index) {
+				const auto name = file.name();
+				const auto len = strlen(name);
+				if (len >= size) {
+					file.close();
+					return false;
+				}
+				memcpy(buffer, name, len + 1);
+				file.close();
+				return true;
+			}
+			++cur;
+		}
+		file.close();
+	}
+	return false;
+}
 } // namespace sndbx::sd_card
 
 namespace sndbx {
@@ -44,8 +74,8 @@ inline bool parse_float(const char *first, const char *last, float &result) {
 		++first;
 	}
 
-	uint32_t integer = 0;
-	float fraction = 0.0f;
+	std::uint32_t integer = 0;
+	float frac = 0.0f;
 	float scale = 0.1f;
 
 	bool has_digit = false;
@@ -58,9 +88,8 @@ inline bool parse_float(const char *first, const char *last, float &result) {
 
 	if (first < last && *first == '.') {
 		++first;
-
 		while (first < last && *first >= '0' && *first <= '9') {
-			fraction += (*first - '0') * scale;
+			frac += (*first - '0') * scale;
 			scale *= 0.1f;
 			++first;
 			has_digit = true;
@@ -71,7 +100,7 @@ inline bool parse_float(const char *first, const char *last, float &result) {
 		return false;
 	}
 
-	result = static_cast<float>(integer) + fraction;
+	result = static_cast<float>(integer) + frac;
 
 	if (negative) {
 		result = -result;

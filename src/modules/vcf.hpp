@@ -16,7 +16,10 @@ inline constexpr auto module_info<VCF> =
                       {"out"},
                       0xFF00FF};
 
-class VCF : public Patchable, public Controllable, public Displayable {
+class VCF : public Patchable,
+            public Controllable,
+            public Displayable,
+            public Serializable {
   public:
 	VCF() : Patchable{2, 1}, Controllable{4}, Displayable{module_info<VCF>} {}
 
@@ -25,6 +28,9 @@ class VCF : public Patchable, public Controllable, public Displayable {
 	AudioPoint patch_point(ModulePort port) const override;
 
 	float change_control(ControlChange cc) override;
+
+	void save(File &file) const override;
+	void load(File &file) override;
 
   private:
 	void update_cutoff();

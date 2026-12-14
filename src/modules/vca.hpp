@@ -13,7 +13,10 @@ inline constexpr auto module_info<VCA> =
                       {"gain", "cv"}, {"in", "cv"},
                       {"out"},        0x591A35};
 
-class VCA : public Patchable, public Controllable, public Displayable {
+class VCA : public Patchable,
+            public Controllable,
+            public Displayable,
+            public Serializable {
   public:
 	VCA() : Patchable{2, 1}, Controllable{2}, Displayable{module_info<VCA>} {}
 
@@ -35,6 +38,13 @@ class VCA : public Patchable, public Controllable, public Displayable {
 			return cv_amt_ctrl.change(*this, cv_amt_, cc.delta);
 		}
 		nst::unreachable();
+	}
+
+	void save(File &file) const override { save_params(file, gain_, cv_amt_); }
+	void load(File &file) override {
+		load_params(file, gain_, cv_amt_);
+		update_gain();
+		update_cv_amt();
 	}
 
   private:

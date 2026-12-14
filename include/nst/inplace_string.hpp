@@ -76,6 +76,14 @@ template <std::size_t N> class inplace_string {
 		return true;
 	}
 
+	constexpr bool pop_back() noexcept {
+		if (size_ == 0) {
+			return false;
+		}
+		buffer_[--size_] = '\0';
+		return true;
+	}
+
   private:
 	char buffer_[N + 1]{};
 	std::size_t size_{};

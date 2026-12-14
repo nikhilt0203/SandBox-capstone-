@@ -15,7 +15,10 @@ inline constexpr auto module_info<Mixer> =
                       {"out"},
                       0x88FF09};
 
-class Mixer : public Patchable, public Controllable, public Displayable {
+class Mixer : public Patchable,
+              public Controllable,
+              public Displayable,
+              public Serializable {
 	constexpr static auto num_channels = 4U;
 
   public:
@@ -28,6 +31,8 @@ class Mixer : public Patchable, public Controllable, public Displayable {
 	AudioPoint patch_point(ModulePort port) const override;
 
 	float change_control(ControlChange cc) override;
+	void save(File &file) const override;
+	void load(File &file) override;
 
   private:
 	void update_gains();

@@ -13,7 +13,10 @@ inline constexpr auto module_info<Reverb> =
                       {"size", "damp"}, {"in"},
                       {"L", "R"},       0x764589};
 
-class Reverb : public Patchable, public Controllable, public Displayable {
+class Reverb : public Patchable,
+               public Controllable,
+               public Displayable,
+               public Serializable {
   public:
 	Reverb()
 	    : Patchable{1, 2}, Controllable{2}, Displayable{module_info<Reverb>} {}
@@ -36,6 +39,13 @@ class Reverb : public Patchable, public Controllable, public Displayable {
 			return damping_ctrl.change(*this, damping_, cc.delta);
 		}
 		nst::unreachable();
+	}
+
+	void save(File &file) const override { save_params(file, size_, damping_); }
+	void load(File &file) override {
+		load_params(file, size_, damping_);
+		update_size();
+		update_damping();
 	}
 
   private:

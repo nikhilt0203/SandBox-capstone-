@@ -7,6 +7,7 @@
 
 #include "modules/audio_out.hpp"
 #include "modules/combine.hpp"
+#include "modules/dc.hpp"
 #include "modules/envelope.hpp"
 #include "modules/keyboard.hpp"
 #include "modules/mixer.hpp"
@@ -24,12 +25,13 @@ namespace sndbx {
 using ModuleTypes =
     nst::type_list<AudioOut, Oscillator, VCF, Envelope, VCA, Mixer, Mult,
                    Reverb, Sequencer, SequencerStep, Oscilloscope, Keyboard,
-                   KeyboardKey>;
-//, Keyboard, KeyboardKey, DigitalCombine Keyboard, DigitalCombine,
+                   KeyboardKey, DigitalCombine, DCGenerator>;
+
 // Module types that can be created by the user
 using ModuleBankTypes =
     nst::type_list<AudioOut, Oscillator, VCF, Envelope, VCA, Mixer, Mult,
-                   Reverb, Sequencer, Oscilloscope>;
+                   Reverb, Sequencer, Keyboard, DigitalCombine, DCGenerator,
+                   Oscilloscope>;
 
 namespace limits {
 // Max instances per module, default 16
@@ -44,6 +46,7 @@ template <> inline constexpr std::size_t max_instances<Sequencer> = 5;
 template <> inline constexpr std::size_t max_instances<SequencerStep> = 54;
 template <> inline constexpr std::size_t max_instances<Keyboard> = 5;
 template <> inline constexpr std::size_t max_instances<KeyboardKey> = 54;
+template <> inline constexpr std::size_t max_instances<DCGenerator> = 32;
 } // namespace limits
 
 // Unique ID for a module type

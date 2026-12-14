@@ -2,7 +2,6 @@
 #define SANDBOX_SEQUENCER_HPP_
 
 #include "audio/audio_trigger.hpp"
-#include "audio/audio_trigger_out.hpp"
 #include "engine/module_lib.hpp"
 
 namespace sndbx {
@@ -24,7 +23,7 @@ class Sequencer : public Patchable,
                   public Serializable {
   public:
 	Sequencer()
-	    : Patchable{1, 1}, Controllable{3},
+	    : Patchable{1, 2}, Controllable{3},
 	      Displayable{module_info<Sequencer>} {}
 
 	bool link(AudioGraph &graph) override;
@@ -56,7 +55,7 @@ class Sequencer : public Patchable,
 	AudioTriggerInput<Sequencer> trig_in_{*this};
 	nst::teensy::AudioID trig_in_id_;
 
-	AudioTriggerOutput trig_out_;
+	AudioSynthWaveformDc trig_out_;
 	nst::teensy::AudioID trig_out_id_;
 
 	ModuleParameter<std::size_t> num_steps_{0, max_steps, 0};

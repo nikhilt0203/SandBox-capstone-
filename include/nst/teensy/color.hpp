@@ -125,18 +125,16 @@ struct ColorRGB {
 
 [[nodiscard]] constexpr ColorRGB blend(ColorRGB c1, ColorRGB c2,
                                        float ratio) noexcept {
-
-	return ColorRGB{static_cast<std::uint8_t>(c1.r * (1 - ratio) + c2.r),
-	                static_cast<std::uint8_t>(c1.g * (1 - ratio) + c2.g),
-	                static_cast<std::uint8_t>(c1.r * (1 - ratio) + c2.b)};
+	return {static_cast<uint8_t>(c1.r * (1.0f - ratio) + c2.r * ratio),
+	        static_cast<uint8_t>(c1.g * (1.0f - ratio) + c2.g * ratio),
+	        static_cast<uint8_t>(c1.b * (1.0f - ratio) + c2.b * ratio)};
 }
 
 [[nodiscard]] constexpr Color565 blend(Color565 c1, Color565 c2,
                                        float ratio) noexcept {
-
-	return Color565{static_cast<std::uint8_t>(c1.r * (1 - ratio) + c2.r),
-	                static_cast<std::uint8_t>(c1.g * (1 - ratio) + c2.g),
-	                static_cast<std::uint8_t>(c1.r * (1 - ratio) + c2.b)};
+	return {static_cast<uint8_t>(c1.r * (1.0f - ratio) + c2.r * ratio),
+	        static_cast<uint8_t>(c1.g * (1.0f - ratio) + c2.g * ratio),
+	        static_cast<uint8_t>(c1.b * (1.0f - ratio) + c2.b * ratio)};
 }
 
 [[nodiscard]] constexpr ColorRGB brightness(ColorRGB c1,

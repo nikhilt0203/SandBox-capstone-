@@ -22,8 +22,13 @@ AudioPoint Sequencer::patch_point(ModulePort port) const {
 		    return audio::make_patch_point(trig_in_id_);
 	    },
 	    [this](auto out) {
-		    assert(out == 0);
-		    return audio::make_patch_point(dc_out_id_);
+		    switch (out) {
+		    case 0:
+			    return audio::make_patch_point(dc_out_id_);
+		    case 1:
+			    return audio::make_patch_point(trig_out_id_);
+		    }
+		    nst::unreachable();
 	    });
 }
 
@@ -63,9 +68,9 @@ void Sequencer::next_step() {
 	cur_step_ = (cur_step_ + 1) % steps_.size();
 	const auto amplitude = steps_[cur_step_]->amplitude();
 	if (amplitude > 0.0f) {
-		trig_out_.on();
+		trig_out_.amplitude(1.0f);
 	} else {
-		trig_out_.off();
+		trig_out_.amplitude(0.0f);
 	}
 	dc_out_.amplitude(amplitude, slide_ms_);
 	steps_[cur_step_]->on();

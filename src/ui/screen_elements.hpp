@@ -1,6 +1,7 @@
 #ifndef SANDBOX_SCREEN_ELEMENTS_HPP_
 #define SANDBOX_SCREEN_ELEMENTS_HPP_
 
+#include <charconv>
 #include <string_view>
 
 #include <nst/inplace_vector.hpp>
@@ -19,6 +20,13 @@ using ScreenElement =
 namespace ui {
 class Text : public ScreenElement {
   public:
+	struct Fields {
+		const char *text;
+		nst::teensy::ColorRGB color;
+		int size;
+		int x;
+		int y;
+	};
 	Text(SizedColoredText data, int x, int y, GFXcanvas16 &frame)
 	    : ScreenElement{x, y, 0, 0, frame}, text_{data.text},
 	      color_565_{to_565_hex(data.color)}, size_{data.size} {
@@ -34,7 +42,7 @@ class Text : public ScreenElement {
 		frame_.setTextColor(color_565_);
 		frame_.setTextSize(size_);
 		frame_.setCursor(x_ - size_, y_ + height_ - size_ * 3);
-		frame_.println(text_);
+		frame_.print(text_);
 	}
 
 	[[nodiscard]] auto color() const { return color_565_; }
@@ -77,6 +85,36 @@ class ErrorDisplay : public ScreenElement {
 
   private:
 	Text text_;
+};
+
+class Dialog : public ScreenElement {
+	static constexpr auto title_size = 2;
+	static constexpr auto message_size = 1;
+	static constexpr auto spacing_px = 10;
+
+  public:
+	Dialog(const char *title, const char *message, nst::teensy::ColorRGB color,
+	       GFXcanvas16 &frame)
+	    : UIElement{frame_width, frame_height, frame},
+	      title_{{title, color, title_size}, 0, 0, frame_},
+	      message_{{message, color, message_size}, 0, 0, frame_} {
+		title_.center_x();
+		title_.center_y();
+		title_.set_y(title_.y() - (spacing_px + message_.height()) / 2);
+
+		message_.center_x();
+		message_.center_y();
+		message_.set_y(message_.y() + (spacing_px + title_.height()) / 2);
+	}
+
+	void draw() const {
+		title_.draw();
+		message_.draw();
+	}
+
+  private:
+	Text title_;
+	Text message_;
 };
 
 class Bitmap : public ScreenElement {
@@ -234,8 +272,8 @@ class ModuleDisplay : public ScreenElement {
 		name_.draw();
 		inputs_.draw();
 		outputs_.draw();
-		Text::print({"i->", 0x606060, 1}, 10, 39, frame_);
-		Text::print({"<-o", 0x606060, 1}, 10, 126, frame_);
+		Text::print({"->", 0x606060, 1}, 10, 39, frame_);
+		Text::print({"<-", 0x606060, 1}, 10, 126, frame_);
 		draw_knobs();
 	}
 
@@ -321,69 +359,6 @@ inline void draw_down_arrow(std::uint16_t start_x, std::uint16_t start_y,
 	frame.print("V");
 }
 
-// class PatchDisplayPage : public ScreenElement {
-//   public:
-// 	PatchDisplayPage(ColoredText src_name, ColoredText dst_name,
-// 	                 ColoredText src_port, ColoredText dst_port,
-// 	                 GFXcanvas16 &frame)
-// 	    : ScreenElement{frame_width, frame_height, frame},
-// 	      src_name_{{src_name.text, src_name.color, 2}, x(), 50, frame},
-// 	      dst_name_{{dst_name.text, src_name.color, 2}, x(), 150, frame},
-// 	      src_port_name_{{src_port.text, src_port.color, 1}, 15, y(), frame},
-// 	      dst_port_name_{{dst_port.text, src_port.color, 1}, 15, y(), frame} {
-// 		src_name_.center_x();
-// 		dst_name_.center_x();
-// 		src_port_name_.center_y(src_name_);
-// 		dst_port_name_.center_x(src_port_name_);
-// 		dst_port_name_.center_y(dst_name_);
-// 	}
-
-// 	void draw() const {
-// 		src_name_.draw();
-// 		dst_name_.draw();
-// 		src_port_name_.draw();
-// 		dst_port_name_.draw();
-
-// 		const auto src_port_x = src_port_name_.x();
-// 		const auto src_port_y = src_port_name_.y();
-// 		const auto src_port_width = src_port_name_.width();
-// 		const auto src_port_height = src_port_name_.height();
-// 		const auto src_rect_x =
-// 		    ScreenElement::centered_x(square_width, src_port_x, src_port_width);
-// 		const auto src_rect_y = ScreenElement::centered_y(
-// 		    square_width, src_port_y, src_port_height);
-
-// 		const auto dst_port_x = dst_port_name_.x();
-// 		const auto dst_port_y = dst_port_name_.y();
-// 		const auto dst_port_width = dst_port_name_.width();
-// 		const auto dst_port_height = dst_port_name_.height();
-// 		const auto dst_rect_x =
-// 		    ScreenElement::centered_x(square_width, dst_port_x, dst_port_width);
-// 		const auto dst_rect_y = ScreenElement::centered_y(
-// 		    square_width, dst_port_y, dst_port_height);
-
-// 		frame_.drawRoundRect(src_rect_x, src_rect_y, square_width, square_width,
-// 		                     5, src_name_.color());
-// 		frame_.drawRoundRect(dst_rect_x, dst_rect_y, square_width, square_width,
-// 		                     5, dst_name_.color());
-
-// 		const auto arrow_x1 = src_port_x + (src_port_width / 2);
-// 		const auto arrow_y1 = src_port_y + src_port_height + 5;
-// 		const auto arrow_x2 = dst_port_x + (dst_port_width / 2);
-// 		const auto arrow_y2 = dst_port_y - 5;
-
-// 		draw_down_arrow(arrow_x1, arrow_y1, arrow_x2, arrow_y2,
-// 		                src_name_.color(), frame_);
-// 	}
-
-//   private:
-// 	constexpr static auto square_width = 26;
-// 	Text src_name_;
-// 	Text dst_name_;
-// 	Text src_port_name_;
-// 	Text dst_port_name_;
-// };
-
 template <std::size_t N> class OscilloscopeFrame : public ScreenElement {
 	using SampleBuffer = std::array<float, N>;
 
@@ -460,13 +435,12 @@ class KeyboardElement : public ScreenElement {
   public:
 	KeyboardElement(const char *current_text, GFXcanvas16 &frame)
 	    : ScreenElement{0, 60, 0, 0, frame},
-	      cur_text_{
-	          {current_text, nst::teensy::to_rgb_hex(ILI9341_LIGHTGREY), 2},
-	          0,
-	          0,
-	          frame} {
-		width_ = (key_width + key_spacing) * 8 - key_width;
-		height_ = (key_width + key_spacing) * 5 + cur_text_.height() - 15;
+	      cur_text_{{current_text, nst::teensy::to_rgb(ILI9341_LIGHTGREY), 1},
+	                0,
+	                0,
+	                frame} {
+		width_ = key_width * 8 + key_spacing * 7;
+		height_ = key_width * 5 + key_spacing * 4 + cur_text_.height() - 15;
 		center_x();
 		cur_text_.center_x();
 		cur_text_.set_x(y_ - cur_text_.height() + 1);
@@ -503,11 +477,10 @@ class KeyboardElement : public ScreenElement {
 
 			frame_.fillRoundRect(key_x, key_y, key_width, key_width, key_radius,
 			                     color);
-
 			Text key_label{
 			    {key_labels[key_idx], ILI9341_BLACK, 1}, 0, 0, frame_};
-			key_label.center_x(key_width, key_x);
-			key_label.center_y(key_width, key_y);
+			key_label.center_x(key_x, key_width);
+			key_label.center_y(key_y, key_width);
 			key_label.draw();
 		}
 	}
@@ -539,29 +512,34 @@ class KeyboardElement : public ScreenElement {
 };
 
 class PatchDisplayPage : public ScreenElement {
-	constexpr static auto text_size = 2;
-	constexpr static auto text_spacing = 160;
+	constexpr static auto text_size = 1;
+	constexpr static auto text_spacing = 120;
 
 	constexpr static auto ports_y_offset = 5;
 
-	constexpr static auto arrowhead_y_offset = -7;
-	constexpr static auto arrowhead_x_offset = -2;
+	constexpr static auto arrowhead_x_offset = 7;
 
 	constexpr static nst::teensy::Color565 unpatched_wire_color =
 	    ILI9341_DARKGREY;
 
   public:
-	PatchDisplayPage(
-	    const Displayable &src, const Displayable &dst,
-	    const std::array<nst::teensy::ColorRGB, limits::max_out_ports>
-	        &src_out_colors,
-	    const std::array<nst::teensy::ColorRGB, limits::max_in_ports>
-	        &dst_in_colors,
-	    int src_port, int dst_port, bool is_patched, GFXcanvas16 &frame)
-	    : ScreenElement{0, 0, frame_width, frame_height, frame}, src_{src},
-	      dst_{dst}, src_out_colors_{src_out_colors},
-	      dst_in_colors_{dst_in_colors}, src_port_{src_port},
-	      dst_port_{dst_port}, is_patched_{is_patched} {}
+	struct Fields {
+		const Displayable &src;
+		const Displayable &dst;
+		const std::array<nst::teensy::ColorRGB, limits::max_out_ports>
+		    &out_colors;
+		const std::array<nst::teensy::ColorRGB, limits::max_in_ports>
+		    &in_colors;
+		int out_port;
+		int in_port;
+		bool is_patched;
+	};
+
+	PatchDisplayPage(Fields f, GFXcanvas16 &frame)
+	    : ScreenElement{0, 0, frame_width, frame_height, frame}, src_{f.src},
+	      dst_{f.dst}, src_out_colors_{f.out_colors},
+	      dst_in_colors_{f.in_colors}, src_port_{f.out_port},
+	      dst_port_{f.in_port}, is_patched_{f.is_patched} {}
 
 	void draw() const {
 		const auto [dst_text, dst_color] = dst_.display_text();
@@ -570,7 +548,9 @@ class PatchDisplayPage : public ScreenElement {
 		Text dst_name{{dst_text, dst_color, text_size}, 0, 0, frame_};
 		Text src_name{{src_text, src_color, text_size},
 		              0,
-		              (static_cast<int>(frame_height) - text_spacing - dst_name.height()) / 2,
+		              (static_cast<int>(frame_height) - text_spacing -
+		               dst_name.height()) /
+		                  2,
 		              frame_};
 
 		src_name.center_x();
@@ -589,6 +569,12 @@ class PatchDisplayPage : public ScreenElement {
 
 		src_name.draw();
 		dst_name.draw();
+		frame_.drawRoundRect(src_name.x() - 2, src_name.y() - 2,
+		                     src_name.width() + 4, src_name.height() + 2, 3,
+		                     src_name.color());
+		frame_.drawRoundRect(dst_name.x() - 2, dst_name.y() - 2,
+		                     dst_name.width() + 4, dst_name.height() + 2, 3,
+		                     dst_name.color());
 		src_outputs.draw();
 		dst_inputs.draw();
 
@@ -616,38 +602,31 @@ class PatchDisplayPage : public ScreenElement {
 
 	void draw_patched(int16_t start_x, int16_t start_y, int16_t end_x,
 	                  int16_t end_y) const {
-		int16_t midpoint_y = (end_y + start_y) / 2;
-
+		const auto midpoint_y = (start_y + end_y) / 2;
 		const auto color = nst::teensy::to_565_hex(src_.display_text().color);
 
-		if (start_x == end_x) {
-			frame_.drawFastVLine(start_x, start_y, end_y - start_y, color);
-			frame_.drawFastVLine(start_x + 1, start_y, end_y - start_y, color);
-			frame_.drawFastVLine(start_x - 1, start_y, end_y - start_y, color);
-		} else {
-			frame_.drawFastVLine(start_x, start_y, midpoint_y - start_y, color);
-			frame_.drawFastHLine(start_x, midpoint_y, end_x - start_x, color);
-			frame_.drawFastVLine(end_x, midpoint_y, end_y - midpoint_y, color);
+		const auto draw_wire = [&](int16_t offset) {
+			const auto src_top = min(start_y, midpoint_y);
+			const auto src_height = std::abs(midpoint_y - start_y) + 1;
+			frame_.drawFastVLine(start_x + offset, src_top, src_height, color);
 
-			frame_.drawFastVLine(start_x + 1, start_y, midpoint_y - start_y,
-			                     color);
-			frame_.drawFastHLine(start_x, midpoint_y + 1, end_x - start_x,
-			                     color);
-			frame_.drawFastVLine(end_x + 1, midpoint_y, end_y - midpoint_y,
-			                     color);
+			const auto left_x = min(start_x, end_x);
+			const auto width = abs(end_x - start_x) + 1;
+			frame_.drawFastHLine(left_x, midpoint_y + offset, width, color);
 
-			frame_.drawFastVLine(start_x - 1, start_y, midpoint_y - start_y,
-			                     color);
-			frame_.drawFastHLine(start_x, midpoint_y - 1, end_x - start_x,
-			                     color);
-			frame_.drawFastVLine(end_x - 1, midpoint_y, end_y - midpoint_y,
-			                     color);
-		}
+			const auto dst_top = min(midpoint_y, end_y);
+			const auto dst_height = abs(end_y - midpoint_y) + 1;
+			frame_.drawFastVLine(end_x + offset, dst_top, dst_height, color);
+		};
+
+		draw_wire(0);
+		draw_wire(1);
+		draw_wire(-1);
+
 		// Arrowhead
 		frame_.setTextSize(1);
 		frame_.setTextColor(color);
-		frame_.setCursor(end_x + arrowhead_x_offset,
-		                 end_y + arrowhead_y_offset);
+		frame_.setCursor(end_x - arrowhead_x_offset, end_y);
 		frame_.print("V");
 	}
 
@@ -656,11 +635,10 @@ class PatchDisplayPage : public ScreenElement {
 		frame_.setTextSize(1);
 		frame_.setTextColor(ILI9341_RED);
 
-		frame_.setCursor(start_x + arrowhead_x_offset,
-		                 start_y + PortsDisplay::square_width / 2);
+		frame_.setCursor(start_x - 3, start_y + PortsDisplay::square_width / 2);
 		frame_.print("X");
 
-		frame_.setCursor(end_x + arrowhead_x_offset, end_y);
+		frame_.setCursor(end_x - 3, end_y);
 		frame_.print("X");
 	}
 
@@ -674,6 +652,65 @@ class PatchDisplayPage : public ScreenElement {
 	int src_port_;
 	int dst_port_;
 	bool is_patched_;
+};
+
+class DirectoryDisplayPage : public ScreenElement {
+	static constexpr auto text_size = 2;
+
+	static constexpr auto filename_color = ILI9341_YELLOW;
+	static constexpr auto fileindex_color = ILI9341_LIGHTGREY;
+
+	static constexpr auto spacing_px = 20;
+	static constexpr auto text_start_x = 20;
+	static constexpr auto tip_text_y = 40;
+
+  public:
+	DirectoryDisplayPage(const char *filename, std::size_t file_idx,
+	                     GFXcanvas16 &frame)
+	    : ScreenElement{frame_width, frame_height, frame}, filename_{filename},
+	      file_idx_{file_idx} {}
+
+	void draw() const {
+		constexpr static auto dark_gray = nst::teensy::to_rgb(ILI9341_DARKGREY);
+		Text file_name({filename_, dark_gray, 1}, 0, tip_text_y, frame_);
+
+		char buffer[12];
+		auto [ptr, _] =
+		    std::to_chars(buffer, buffer + sizeof(buffer) - 1, file_idx_);
+		*ptr = '\0';
+		Text file_index({buffer, dark_gray, 1}, 0, 0, frame_);
+
+		file_name.center_y();
+		file_name.center_x();
+		file_index.center_y();
+		file_index.center_x(0, file_name.x());
+
+		frame_.drawRect(file_index.x() - 5, file_index.y() - 5,
+		                file_index.width() + 10, file_index.height() + 10,
+		                fileindex_color);
+
+		Text tip({"Press LOAD to load patch", dark_gray, 1}, 0, tip_text_y,
+		         frame_);
+		tip.center_x();
+
+		Text tip2({"Scroll with knob 1", dark_gray, 1}, 0,
+		          frame_height - tip_text_y - 10, frame_);
+
+		tip2.center_x();
+		tip2.set_x(tip2.x() - Knob::width / 2);
+
+		Knob knob(tip2.x() + tip2.width() + Knob::width, tip2.y() + 10, 0.0f,
+		          "", frame_);
+		file_name.draw();
+		file_index.draw();
+		tip.draw();
+		tip2.draw();
+		knob.draw();
+	}
+
+  public:
+	const char *filename_;
+	std::size_t file_idx_;
 };
 } // namespace ui
 } // namespace sndbx

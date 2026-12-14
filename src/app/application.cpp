@@ -64,8 +64,9 @@ void init() {
 	}
 
 	audio::allocate_blocks();
-	audio::enable_audio_shield(0.1);
+	audio::enable_audio_shield(0.05f);
 
+	display.led_brightness(0.3f);
 	display.clear_screen();
 	display.draw_splash_screen();
 }
@@ -127,13 +128,29 @@ static bool create_module(ModuleType type, ModulePosition pos) {
 }
 
 static void delete_module(ModulePosition pos) {
-	if (engine.get_module_type(pos) == module_type<Sequencer>) {
+	const auto type = engine.get_module_type(pos);
+	if (type == module_type<Sequencer>) {
 		for (const auto [_, pos] : engine.sequencer_data(pos).steps) {
 			display.reset(pos);
 		}
+	} else if (type == module_type<Keyboard>) {
+		for (const auto [_, pos] : engine.keyboard_data(pos).keys) {
+			display.reset(pos);
+		}
 	}
+
 	engine.delete_module(pos);
 	display.reset(pos);
+}
+
+// precondition: at least 1 src->dst connection exists
+static auto get_connection(ModulePosition src, ModulePosition dst) {
+	for (const auto &c : engine.connections()) {
+		if (c.src_pos == src && c.dst_pos == dst) {
+			return c;
+		}
+	}
+	nst::unreachable();
 }
 
 static void draw_frame(const Animatable &m) {
@@ -141,7 +158,8 @@ static void draw_frame(const Animatable &m) {
 }
 
 static void draw_module_bank_entry(const ModuleBankEntry &e) {
-    display.draw_screen<ui::BankDisplayPage>(e.name, e.description, e.color);
+	display.clear_screen();
+	display.draw_screen<ui::BankDisplayPage>(e.name, e.description, e.color);
 }
 
 static void draw_all_connections() {
@@ -287,11 +305,12 @@ static void load_modules(File &patch_file) {
 				step_data[cur_sequencer_step++].step->set_amplitude(amplitude);
 			}
 		}
+		//
 		if (strncmp(line, "key:", 4) == 0) {
 			float amplitude;
 			if (parse_float(line + 5, line + len, amplitude) &&
 			    change_keyboard_length(keyboard_pos, 1)) {
-				auto &key_data = engine.keyboard_data(sequencer_pos).keys;
+				auto &key_data = engine.keyboard_data(keyboard_pos).keys;
 				key_data[cur_keyboard_key++].key->set_amplitude(amplitude);
 			}
 		}
@@ -354,8 +373,9 @@ static bool save_patch(const char *path) {
 
 	for_all_modules([&file](ModulePosition pos) {
 		const auto type = engine.get_module_type(pos);
-		if (type == module_type<SequencerStep>) {
-			return; // steps are recreated later
+		if (type == module_type<SequencerStep> ||
+		    type == module_type<KeyboardKey>) {
+			return; // steps/keys are recreated later
 		}
 		// header
 		file.printf("pos: %d\n", pos.value);
@@ -379,6 +399,7 @@ static bool save_patch(const char *path) {
 		file.print('\n');
 	}
 	file.println('\0');
+	file.close();
 	return true;
 }
 
@@ -393,6 +414,7 @@ static void load_patch(const char *path) {
 	load_modules(patch_file);
 	load_connections(patch_file);
 	draw_all_connections();
+	patch_file.close();
 }
 
 // Store data related to certain user actions
@@ -423,7 +445,7 @@ static struct : TimedAction {
 static struct : TimedAction {
 	ModulePosition pos;
 	bool time_reached(std::uint32_t now_ms) {
-		return now_ms - time_started > 1500;
+		return now_ms - time_started > 800;
 	}
 } delete_module_action{};
 
@@ -447,6 +469,9 @@ static void start_patch_modules_action(ModulePosition src_pos,
 
 static void start_delete_module_action(ModulePosition delete_pos,
                                        std::uint32_t time) {
+	if (!buttons[config::shift_button_num].is_pressed()) {
+		return;
+	}
 	start(delete_module_action, time);
 	delete_module_action.pos = delete_pos;
 }
@@ -454,21 +479,28 @@ static void start_delete_module_action(ModulePosition delete_pos,
 } // namespace
 
 void App::update() {
-	if (app_state_ == State::KEYBOARD_INPUT) {
-
-	} else {
+	switch (app_state_) {
+	case State::EDIT:
+		display.draw_module_bank(bank_window_);
+		// [[fallthrough]] bank drawn only for edit mode, modules drawn for both
+	case State::VIEW: {
 		display.draw_modules();
+	}
+	default:
+		break;
+	};
+	switch (display_state_) {
+	case DisplayState::DIALOG:
+		break;
+	case DisplayState::MODULE: {
 		if (selection_) {
 			const auto &selected = selection_->module;
 			selected.holds<Animatable>()
 			    ? draw_frame(selected.get<Animatable>())
 			    : display.display_module(engine, selection_->pos);
 		}
-		if (app_state_ == State::EDIT) {
-			display.draw_module_bank(bank_window_);
-		}
 	}
-
+	}
 	display.render_frame();
 }
 
@@ -482,7 +514,6 @@ void App::rotate_module_bank(std::int8_t amt) {
 	const int next =
 	    (static_cast<int>(bank_window_) + static_cast<int>(amt) + max) % max;
 	bank_window_ = static_cast<size_t>(next);
-	display.draw_module_bank(bank_window_);
 }
 
 void App::select_module(ModuleView module, ModulePosition pos) {
@@ -509,14 +540,27 @@ void App::handle_patch_modules_action(ModulePosition dst_pos,
 	}
 
 	if (!patch_modules_action.timeout(evt_time)) {
+		// TODO: port selection
 		if (!engine.connection_exists(src_pos, dst_pos)) {
-			engine.connect_first(src_pos, dst_pos);
+			if (engine.connect_first(src_pos, dst_pos)) {
+				const auto c = engine.connections().back();
+				display_state_ = DisplayState::DIALOG;
+				display.display_patch(engine, src_pos, c.output_idx, dst_pos,
+				                      c.input_idx);
+				draw_all_connections();
+			}
 		} else {
+			const auto c = get_connection(src_pos, dst_pos);
 			engine.disconnect_first(src_pos, dst_pos);
+
 			display.clear_led_grid();
+			display_state_ = DisplayState::DIALOG;
+			display.display_unpatch(engine, src_pos, c.output_idx, dst_pos,
+			                        c.input_idx);
+			draw_all_connections();
 		}
-		draw_all_connections();
 	}
+	selection_.reset();
 	reset(patch_modules_action);
 }
 
@@ -531,12 +575,124 @@ void App::handle_create_module_action(ModulePosition new_pos) {
 	reset(create_module_action);
 }
 
+void App::handle_keyboard_mode_input(std::uint16_t key_num) {
+	constexpr static auto kbd_start = 16U;
+	constexpr static auto kbd_end = 56U;
+	if (key_num < kbd_start || key_num >= kbd_end) {
+		return;
+	}
+
+	const auto c = ui::KeyboardElement::key_label(key_num - kbd_start);
+	auto is_key = [c](const char *str) { return strcmp(c, str) == 0; };
+
+	if (is_key(">")) {
+		const char *filename = keyboard_input_buffer_.data();
+		save_patch(filename);
+		app_state_ = State::VIEW;
+		display_state_ = DisplayState::DIALOG;
+		display.clear_screen();
+		display.draw_screen<ui::Dialog>("Saved patch as: ", filename, 0xFFFF00);
+		display.clear_led_grid();
+		draw_all_connections();
+
+		keyboard_input_buffer_ = "";
+		return;
+	} else if (is_key("X")) {
+		keyboard_input_buffer_ = "";
+		app_state_ = State::VIEW;
+		display.clear_screen();
+		display.clear_led_grid();
+		draw_all_connections();
+		return;
+	} else if (is_key("del")) {
+		keyboard_input_buffer_.pop_back();
+	} else {
+		keyboard_input_buffer_.append(c);
+	}
+	display.clear_screen();
+	display.draw_screen<ui::KeyboardElement>(keyboard_input_buffer_.data());
+}
+
+void App::handle_load_patch() {
+	// entering into a separate loop so we need these temporary event queues
+	nst::inplace_vector<KnobEvent, 4U> temp_knob_queue;
+	nst::inplace_vector<ButtonEvent, 4U> temp_button_queue;
+
+	auto display_file = [](const char *name, std::size_t idx) {
+		display.clear_screen();
+		display.draw_screen<ui::DirectoryDisplayPage>(name, idx + 1);
+		display.render_frame();
+	};
+
+	auto dir = SD.open("/", FILE_READ);
+	if (!dir) {
+		return;
+	}
+
+	std::size_t num_files{};
+	sd_card::for_each_in_directory("/", [&num_files](File &file) {
+		if (!file.isDirectory()) {
+			++num_files;
+		}
+	});
+
+	if (num_files == 0) {
+		dir.close();
+		return;
+	}
+
+	int file_idx{};
+	char filename[limits::max_filename_len];
+	bool result =
+	    sd_card::get_file_at(dir, file_idx, filename, sizeof(filename));
+	display_file(filename, file_idx);
+
+	while (true) {
+		knobs[0].poll(temp_knob_queue);
+		buttons[config::load_button_num].poll(temp_button_queue);
+
+		while (!temp_button_queue.is_empty()) {
+			const auto evt = temp_button_queue.pop();
+
+			Serial.println("4");
+
+			if (evt.edge == ButtonEvent::Edge::PRESSED && result) {
+				load_patch(filename);
+				dir.close();
+				return;
+			}
+		}
+
+		bool changed{};
+		while (!temp_knob_queue.is_empty()) {
+			Serial.println("5");
+
+			const auto delta = temp_knob_queue.pop().delta;
+			file_idx = (file_idx + delta) % static_cast<int>(num_files);
+			if (file_idx < 0) {
+				file_idx += num_files;
+			}
+			changed = true;
+		}
+
+		if (changed &&
+		    sd_card::get_file_at(dir, file_idx, filename, sizeof(filename))) {
+			display_file(filename, file_idx);
+		}
+	}
+}
+
 void App::handle_keypad_press(KeypadEvent evt) {
 	const auto key_num = evt.data.key_num;
 	const auto pos = key_num_to_pos(key_num);
 	const bool module_at_pos = is_in_module_grid(pos) && engine.has_module(pos);
 
 	auto press = [](auto &m) { m.on_press(); };
+
+	if (display_state_ == DisplayState::DIALOG) {
+		display_state_ = DisplayState::MODULE;
+		display.clear_screen();
+	}
 
 	switch (app_state_) {
 	case State::VIEW: {
@@ -586,23 +742,7 @@ void App::handle_keypad_press(KeypadEvent evt) {
 		break;
 	}
 	case State::KEYBOARD_INPUT: {
-		constexpr static auto kbd_start = 16U;
-		constexpr static auto kbd_end = 56U;
-		if (key_num >= kbd_start && key_num < kbd_end) {
-			const auto c = ui::KeyboardElement::key_label(key_num - kbd_start);
-			if (strcmp(c, ">") == 0) {
-				Serial.printf("saving %s\n", keyboard_input_buffer_.data());
-				save_patch(keyboard_input_buffer_.data());
-				keyboard_input_buffer_ = "";
-				app_state_ = State::VIEW;
-				display.clear_led_grid();
-				break;
-			}
-			keyboard_input_buffer_.append(c);
-			display.clear_screen();
-			display.draw_screen<ui::KeyboardElement>(
-			    keyboard_input_buffer_.data());
-		}
+		handle_keyboard_mode_input(key_num);
 		break;
 	}
 	};
@@ -624,9 +764,12 @@ void App::handle_delete_module_action(ModulePosition pos,
 	case module_type<SequencerStep>.value:
 		// steps only deleted when parent sequencer is deleted
 		break;
+	case module_type<KeyboardKey>.value:
+		// key only deleted when parent keyboard is deleted
+		break;
 	default: {
 		delete_module(pos);
-		reset_selection();
+		selection_.reset();
 		reset(patch_modules_action); // may hold a position that's now empty
 
 		display.clear_led_grid();
@@ -645,8 +788,8 @@ void App::handle_keypad_release(KeypadEvent evt) {
 	switch (app_state_) {
 	case State::EDIT: {
 		handle_delete_module_action(pos, evt.time);
-	}
-	case State::VIEW: { // (fallthrough)
+	} // (fallthrough)
+	case State::VIEW: {
 		if (engine.has_module(pos)) {
 			nst::invoke_if<Pressable>(engine.get_module(pos),
 			                          [](auto &m) { m.on_release(); });
@@ -686,9 +829,17 @@ void App::operator()(KnobEvent evt) {
 
 	if (cc.index >= module->num_controls()) {
 		return;
-	} else if (engine.get_module_type(pos) == module_type<Sequencer> &&
-	           cc.index == 0) {
+	}
+
+	// key and step creation/deletion. return early on failure so as to not
+	// update the length parameter
+	const auto type = engine.get_module_type(pos);
+	if (type == module_type<Sequencer> && cc.index == 0) {
 		if (!change_sequencer_length(pos, evt.delta)) {
+			return;
+		}
+	} else if (type == module_type<Keyboard> && cc.index == 0) {
+		if (!change_keyboard_length(pos, evt.delta)) {
 			return;
 		}
 	}
@@ -712,16 +863,18 @@ void App::operator()(ButtonEvent evt) {
 		case config::save_button_num: {
 			app_state_ = State::KEYBOARD_INPUT;
 			display.clear_led_grid();
+			display.clear_screen();
 			display.draw_led_keyboard();
+			display.draw_screen<ui::KeyboardElement>("Save as: ");
 			break;
 		}
 
 		case config::load_button_num: {
-			reset_selection();
+			selection_.reset();
 			reset(delete_module_action);
 			reset(patch_modules_action); // these are invalid after a new
 			                             // patch is loaded, so reset them
-			load_patch("hi");
+			handle_load_patch();
 			break;
 		}
 

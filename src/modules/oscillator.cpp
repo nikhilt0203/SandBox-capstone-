@@ -13,13 +13,13 @@ struct Waveform {
 };
 
 inline constexpr std::array<Waveform, 7> waveforms = {
-    Waveform{"sine", WAVEFORM_SINE, 0x0FF00},
-    Waveform{"square", WAVEFORM_SQUARE, 0xFF000},
-    Waveform{"saw", WAVEFORM_SAWTOOTH, 0xFF00F},
-    Waveform{"triangle", WAVEFORM_TRIANGLE, 0xFFF00},
-    Waveform{"pulse", WAVEFORM_PULSE, 0x00832},
-    Waveform{"rev saw", WAVEFORM_SAWTOOTH_REVERSE, 0xB817E},
-    Waveform{"s&h noise", WAVEFORM_SAMPLE_HOLD, 0x09F77}};
+    Waveform{"sine", WAVEFORM_SINE, 0x00FF00},
+    Waveform{"square", WAVEFORM_SQUARE, 0xFF0000},
+    Waveform{"saw", WAVEFORM_SAWTOOTH, 0xFF00FF},
+    Waveform{"triangle", WAVEFORM_TRIANGLE, 0xFFF000},
+    Waveform{"pulse", WAVEFORM_PULSE, 0x000832},
+    Waveform{"rev saw", WAVEFORM_SAWTOOTH_REVERSE, 0x0B817E},
+    Waveform{"s&h noise", WAVEFORM_SAMPLE_HOLD, 0x709F77}};
 
 } // namespace
 
