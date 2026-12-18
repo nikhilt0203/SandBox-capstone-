@@ -50,6 +50,13 @@ template <typename TypeErasedWrapper, std::size_t Capacity> class ModuleMap {
 		return entry->type;
 	}
 
+	template <class Module>
+	[[nodiscard]] auto concrete_cast(ModulePosition pos) {
+		const auto &entry = get(pos);
+		assert(entry->type == module_type<Module>);
+		return static_cast<Module *>(entry->ptr);
+	}
+
 	[[nodiscard]] const auto size() const { return size_; }
 	[[nodiscard]] bool is_full() const { return size_ == Capacity; }
 

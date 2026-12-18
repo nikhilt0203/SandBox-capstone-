@@ -10,7 +10,7 @@ class Oscillator;
 template <>
 inline constexpr auto module_info<Oscillator> =
     ModuleDisplayInfo{"oscillator",
-                      "outputs a continous waveform modulated by an fm input",
+                      "output a continous waveform.",
                       {"coarse", "fine", "fm", "wave"},
                       {"fm", "wv"},
                       {"out"},

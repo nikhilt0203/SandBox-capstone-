@@ -9,7 +9,7 @@ class Reverb;
 
 template <>
 inline constexpr auto module_info<Reverb> =
-    ModuleDisplayInfo{"reverb",         "stereo reverb effect",
+    ModuleDisplayInfo{"reverb",         "stereo reverb effect.",
                       {"size", "damp"}, {"in"},
                       {"L", "R"},       0x764589};
 

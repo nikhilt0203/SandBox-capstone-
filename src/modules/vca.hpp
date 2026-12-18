@@ -9,7 +9,7 @@ class VCA;
 
 template <>
 inline constexpr auto module_info<VCA> =
-    ModuleDisplayInfo{"vca",          "voltage controlled amplifier.",
+    ModuleDisplayInfo{"vca",          "modulate amplitude of the input signal.",
                       {"gain", "cv"}, {"in", "cv"},
                       {"out"},        0x591A35};
 

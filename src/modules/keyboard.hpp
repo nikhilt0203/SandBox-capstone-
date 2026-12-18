@@ -10,9 +10,9 @@ class KeyboardKey;
 enum class Scale { MAJOR, MINOR, MAJOR_PENT, MINOR_PENT, CHROMATIC };
 
 template <>
-inline constexpr auto module_info<Keyboard> =
-    ModuleDisplayInfo{"keyboard", "cv source",    {"keys", "scale", "slide"},
-                      {},         {"out", "trg"}, 0x00FA67};
+inline constexpr auto module_info<Keyboard> = ModuleDisplayInfo{
+    "keyboard", "monophonic cv source.", {"keys", "scale", "slide"},
+    {},         {"out", "trg"},          0x00FA67};
 
 class Keyboard : public Patchable,
                  public Controllable,

@@ -10,7 +10,7 @@ class VCF;
 template <>
 inline constexpr auto module_info<VCF> =
     ModuleDisplayInfo{"vcf",
-                      "applies a filter to the input signal.",
+                      "apply a filter to the input signal.",
                       {"cutoff", "reso", "fm", "mode"},
                       {"in", "fm"},
                       {"out"},

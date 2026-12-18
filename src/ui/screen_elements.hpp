@@ -20,13 +20,6 @@ using ScreenElement =
 namespace ui {
 class Text : public ScreenElement {
   public:
-	struct Fields {
-		const char *text;
-		nst::teensy::ColorRGB color;
-		int size;
-		int x;
-		int y;
-	};
 	Text(SizedColoredText data, int x, int y, GFXcanvas16 &frame)
 	    : ScreenElement{x, y, 0, 0, frame}, text_{data.text},
 	      color_565_{to_565_hex(data.color)}, size_{data.size} {
@@ -326,8 +319,7 @@ class BankDisplayPage : public ScreenElement {
 		module_name_.draw();
 		description_.draw();
 
-		Text tip{
-		    {"press an open square to create", 0x606060, 1}, 50, 200, frame_};
+		Text tip{{"press a free cell to create", 0x303030, 1}, 50, 200, frame_};
 		tip.center_x();
 		frame_.drawRoundRect(module_name_.x(), module_name_.y(),
 		                     module_name_.width(), module_name_.height(), 2,
@@ -443,7 +435,7 @@ class KeyboardElement : public ScreenElement {
 		height_ = key_width * 5 + key_spacing * 4 + cur_text_.height() - 15;
 		center_x();
 		cur_text_.center_x();
-		cur_text_.set_x(y_ - cur_text_.height() + 1);
+		cur_text_.set_y(40 - cur_text_.height());
 	}
 
 	void draw() const {
@@ -471,7 +463,7 @@ class KeyboardElement : public ScreenElement {
 				} else if (key_idx == escape_idx) {
 					return ILI9341_RED;
 				} else {
-					return (key_idx % 2 == 0) ? ILI9341_DARKCYAN : ILI9341_CYAN;
+					return (key_idx % 2 == 0) ? ILI9341_CYAN : ILI9341_DARKCYAN;
 				}
 			}();
 

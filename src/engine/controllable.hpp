@@ -14,6 +14,7 @@ class Controllable {
 
 	// Returns the new value of the control normalized to [0.0, 1.0]
 	virtual float change_control(ControlChange cc) = 0;
+
 	[[nodiscard]] std::uint8_t num_controls() const noexcept {
 		return num_ctrls_;
 	}

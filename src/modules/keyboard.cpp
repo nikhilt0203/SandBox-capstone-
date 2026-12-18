@@ -56,7 +56,7 @@ float Keyboard::change_control(ControlChange cc) {
 	}
 	nst::unreachable();
 }
-    
+
 void Keyboard::add_key(KeyboardKey *k) {
 	const auto last_amplitude =
 	    keys_.is_empty() ? 0.0f : keys_.back()->amplitude();
@@ -64,11 +64,14 @@ void Keyboard::add_key(KeyboardKey *k) {
 	    keys_.is_empty() ? 0 : (keys_.size() - 1) % scales[scale_].length;
 	const auto new_amplitude =
 	    last_amplitude + (0.01f * scales[scale_].intervals[note_index]);
-	Serial.println(new_amplitude);
 	k->set_amplitude(new_amplitude);
 	keys_.push_back(k);
 }
-void Keyboard::remove_key() { keys_.pop_back(); }
+
+void Keyboard::remove_key() {
+	keys_.back()->on_release();
+	keys_.pop_back();
+}
 
 void Keyboard::on_key_press(float amplitude) {
 	dc_out_.amplitude(amplitude, slide_ms_);

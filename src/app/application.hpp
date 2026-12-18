@@ -49,7 +49,7 @@ class App {
 	void display_module_bank();
 
 	void handle_create_module_action(ModulePosition new_pos);
-	void handle_patch_modules_action(ModulePosition dst_pos,
+	bool handle_patch_modules_action(ModulePosition dst_pos,
 	                                 std::uint32_t evt_time);
 	void handle_delete_module_action(ModulePosition pos,
 	                                 std::uint32_t evt_time);

@@ -17,15 +17,15 @@ bool register_devices(
         device_data) {
 	int num_added{};
 	for (auto &data : device_data) {
-		const auto result = graph.add(data.first);
-		if (!result) {
+		if (auto result = graph.add(data.first)) {
+			data.second = *result;
+			++num_added;
+		} else {
 			// remove previous successes if failure
 			std::for_each_n(device_data.begin(), num_added,
 			                [&graph](auto pair) { graph.remove(pair.second); });
 			return false;
 		}
-		data.second = *result;
-		++num_added;
 	}
 	return true;
 }

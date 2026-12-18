@@ -16,14 +16,14 @@ template <typename T, int Coeff = 1>
 	return value + delta * Coeff;
 }
 
-template <typename T, int Coeff = 1>
-[[nodiscard]] inline constexpr T exp(T value, int delta) {
-	return value * std::pow(static_cast<T>(Coeff), static_cast<T>(delta));
-}
-
 template <typename T, typename Coeff>
 [[nodiscard]] inline constexpr T linear(T value, int delta) {
 	return value + delta * Coeff::value;
+}
+
+template <typename T, int Coeff = 1>
+[[nodiscard]] inline constexpr T exp(T value, int delta) {
+	return value * std::pow(static_cast<T>(Coeff), static_cast<T>(delta));
 }
 
 template <typename T, typename Coeff>

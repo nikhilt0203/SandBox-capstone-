@@ -90,30 +90,18 @@ auto Engine::create_module(ModuleType type, ModulePosition pos)
 		return Error::LOCATION_OCCUPIED;
 	}
 
-	switch (type.value) {
-	case module_type<Sequencer>.value: {
-		auto seq = create_module<Sequencer>(pos);
-		if (!seq) {
-			return Error::MODULE_POOL_EXHAUSTED;
-		}
+	if (!create_module_impl(type, pos, ModuleTypes::index_sequence{})) {
+		return Error::MODULE_POOL_EXHAUSTED;
+	}
+
+	if (type == module_type<Sequencer>) {
+		auto seq = module_map_.concrete_cast<Sequencer>(pos);
 		sequencer_data_.emplace_back(seq, pos);
-		break;
-	}
-    case module_type<Keyboard>.value: {
-		auto kbd = create_module<Keyboard>(pos);
-		if (!kbd) {
-			return Error::MODULE_POOL_EXHAUSTED;
-		}
+	} else if (type == module_type<Keyboard>) {
+		auto kbd = module_map_.concrete_cast<Keyboard>(pos);
 		keyboard_data_.emplace_back(kbd, pos);
-		break;
 	}
-	default: {
-		if (!create_module_impl(type, pos, ModuleTypes::index_sequence{})) {
-			return Error::MODULE_POOL_EXHAUSTED;
-		}
-		break;
-	}
-	}
+
 	// link to audio graph if module is Patchable, delete module if failure
 	auto &new_module = module_map_[pos];
 	if (new_module.holds<Patchable>() &&
@@ -126,9 +114,8 @@ auto Engine::create_module(ModuleType type, ModulePosition pos)
 
 void Engine::delete_module(ModulePosition pos) {
 	// remove the module's devices from the audio graph
-	if (auto m = get_module(pos).get_if<Patchable>()) {
-		m->unlink(audio_graph_);
-	}
+	nst::invoke_if<Patchable>(get_module(pos),
+	                          [this](auto &m) { m.unlink(audio_graph_); });
 
 	const auto type = module_map_.get_module_type(pos);
 	if (type == module_type<Sequencer>) {

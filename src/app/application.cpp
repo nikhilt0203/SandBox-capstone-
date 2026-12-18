@@ -244,8 +244,10 @@ template <typename Func> void for_all_modules(Func &&f) {
 
 static void load_modules(File &patch_file) {
 	ModulePosition pos{};
+
 	ModulePosition sequencer_pos{};
 	std::uint8_t cur_sequencer_step{};
+
 	ModulePosition keyboard_pos{};
 	std::uint8_t cur_keyboard_key{};
 
@@ -283,7 +285,7 @@ static void load_modules(File &patch_file) {
 					module.load(patch_file);
 				});
 				nst::invoke_if<Controllable>(m, [pos](auto &module) {
-					populate_ctrl_vals(module, pos);
+					populate_ctrl_vals(module, pos); // update newly loaded controls
 				});
 
 				if (type == module_type<Sequencer>) {
@@ -305,7 +307,7 @@ static void load_modules(File &patch_file) {
 				step_data[cur_sequencer_step++].step->set_amplitude(amplitude);
 			}
 		}
-		//
+		// keyboard pos should be set by here
 		if (strncmp(line, "key:", 4) == 0) {
 			float amplitude;
 			if (parse_float(line + 5, line + len, amplitude) &&
@@ -489,6 +491,7 @@ void App::update() {
 	default:
 		break;
 	};
+
 	switch (display_state_) {
 	case DisplayState::DIALOG:
 		break;
@@ -500,7 +503,7 @@ void App::update() {
 			    : display.display_module(engine, selection_->pos);
 		}
 	}
-	}
+	};
 	display.render_frame();
 }
 
@@ -528,15 +531,16 @@ void App::reset_selection() {
 	}
 }
 
-void App::handle_patch_modules_action(ModulePosition dst_pos,
+bool App::handle_patch_modules_action(ModulePosition dst_pos,
                                       std::uint32_t evt_time) {
 	if (!patch_modules_action.is_started) {
-		return;
+		return false;
 	}
 
 	const auto src_pos = patch_modules_action.src_pos;
 	if (src_pos == dst_pos) {
-		return;
+		reset(patch_modules_action);
+		return false;
 	}
 
 	if (!patch_modules_action.timeout(evt_time)) {
@@ -562,6 +566,7 @@ void App::handle_patch_modules_action(ModulePosition dst_pos,
 	}
 	selection_.reset();
 	reset(patch_modules_action);
+	return true;
 }
 
 void App::handle_create_module_action(ModulePosition new_pos) {
@@ -591,7 +596,7 @@ void App::handle_keyboard_mode_input(std::uint16_t key_num) {
 		app_state_ = State::VIEW;
 		display_state_ = DisplayState::DIALOG;
 		display.clear_screen();
-		display.draw_screen<ui::Dialog>("Saved patch as: ", filename, 0xFFFF00);
+		display.draw_screen<ui::Dialog>("Saved patch: ", filename, 0xFFFF00);
 		display.clear_led_grid();
 		draw_all_connections();
 
@@ -654,8 +659,6 @@ void App::handle_load_patch() {
 		while (!temp_button_queue.is_empty()) {
 			const auto evt = temp_button_queue.pop();
 
-			Serial.println("4");
-
 			if (evt.edge == ButtonEvent::Edge::PRESSED && result) {
 				load_patch(filename);
 				dir.close();
@@ -665,8 +668,6 @@ void App::handle_load_patch() {
 
 		bool changed{};
 		while (!temp_knob_queue.is_empty()) {
-			Serial.println("5");
-
 			const auto delta = temp_knob_queue.pop().delta;
 			file_idx = (file_idx + delta) % static_cast<int>(num_files);
 			if (file_idx < 0) {
@@ -689,13 +690,14 @@ void App::handle_keypad_press(KeypadEvent evt) {
 
 	auto press = [](auto &m) { m.on_press(); };
 
-	if (display_state_ == DisplayState::DIALOG) {
-		display_state_ = DisplayState::MODULE;
-		display.clear_screen();
-	}
-
 	switch (app_state_) {
 	case State::VIEW: {
+		// dismiss any dialog on next keypad press
+		if (display_state_ == DisplayState::DIALOG) {
+			display_state_ = DisplayState::MODULE;
+			display.clear_screen();
+		}
+
 		if (module_at_pos) {
 			auto &module = engine.get_module(pos);
 			nst::invoke_if<Pressable>(module, press);
@@ -707,6 +709,12 @@ void App::handle_keypad_press(KeypadEvent evt) {
 		break;
 	}
 	case State::EDIT: {
+		// dismiss any dialog on next keypad press
+		if (display_state_ == DisplayState::DIALOG) {
+			display_state_ = DisplayState::MODULE;
+			display.clear_screen();
+		}
+
 		if (is_in_module_bank(pos)) {
 			reset_selection();
 			draw_module_bank_entry(bank_entry(pos));
@@ -717,12 +725,11 @@ void App::handle_keypad_press(KeypadEvent evt) {
 		}
 
 		if (module_at_pos) {
-			// does nothing if patch action not already started
-			handle_patch_modules_action(pos, evt.time);
-
 			auto &module = engine.get_module(pos);
 			nst::invoke_if<Pressable>(module, press);
-
+			if (handle_patch_modules_action(pos, evt.time)) {
+				return;
+			}
 			select_module(module, pos);
 			start_delete_module_action(pos, evt.time);
 			start_patch_modules_action(pos, evt.time);
@@ -777,7 +784,8 @@ void App::handle_delete_module_action(ModulePosition pos,
 		draw_all_connections();
 		break;
 	}
-	};
+	}
+	selection_locked_ = false;
 	reset(delete_module_action);
 }
 
@@ -798,7 +806,7 @@ void App::handle_keypad_release(KeypadEvent evt) {
 	}
 	default:
 		break;
-	};
+	}
 }
 
 void App::operator()(KeypadEvent evt) {
@@ -811,7 +819,7 @@ void App::operator()(KeypadEvent evt) {
 		handle_keypad_release(evt);
 		break;
 	}
-	};
+	}
 }
 
 void App::operator()(KnobEvent evt) {
@@ -862,6 +870,8 @@ void App::operator()(ButtonEvent evt) {
 
 		case config::save_button_num: {
 			app_state_ = State::KEYBOARD_INPUT;
+			display_state_ = DisplayState::DIALOG;
+
 			display.clear_led_grid();
 			display.clear_screen();
 			display.draw_led_keyboard();
@@ -885,11 +895,11 @@ void App::operator()(ButtonEvent evt) {
 
 		default:
 			break;
-		};
+		}
 	}
 	case ButtonEvent::Edge::RELEASED:
 		break;
-	};
+	}
 }
 
 } // namespace sndbx

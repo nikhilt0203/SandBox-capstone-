@@ -11,7 +11,7 @@ class SequencerStep;
 template <>
 inline constexpr auto module_info<Sequencer> =
     ModuleDisplayInfo{"sequencer",
-                      "outputs dc. triggered by input signal",
+                      "cv source. trigger w/ input signal.",
                       {"steps", "thresh", "slide"},
                       {"trg"},
                       {"out", "trg"},

@@ -9,7 +9,7 @@ class AudioOut;
 
 template <>
 inline constexpr auto module_info<AudioOut> = ModuleDisplayInfo{
-    "audio out", "sends to the audio output", {"gain"}, {"in"}, {}, 0x0000FF};
+    "audio out", "send to the audio output.", {"gain"}, {"in"}, {}, 0x0000FF};
 
 class AudioOut : public Patchable,
                  public Controllable,

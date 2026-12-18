@@ -11,7 +11,7 @@ class Oscilloscope;
 
 template <>
 inline constexpr auto module_info<Oscilloscope> = ModuleDisplayInfo{
-    "scope", "displays the input signal", {}, {"in"}, {"out"}, 0x00FFFF};
+    "scope", "display the input signal.", {}, {"in"}, {"out"}, 0x00FFFF};
 
 class Oscilloscope : public Patchable, public Displayable, public Animatable {
   public:

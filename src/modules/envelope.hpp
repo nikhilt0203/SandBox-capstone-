@@ -10,7 +10,7 @@ class Envelope;
 template <>
 inline constexpr auto module_info<Envelope> =
     ModuleDisplayInfo{"envelope",
-                      "applies an envelope to the input signal",
+                      "apply ADSR to the input signal.",
                       {"attack", "decay", "sustain", "release"},
                       {"in", "trg"},
                       {"out"},

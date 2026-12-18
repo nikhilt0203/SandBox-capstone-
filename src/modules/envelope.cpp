@@ -22,11 +22,9 @@ AudioPoint Envelope::patch_point(ModulePort port) const {
 		}
 		nst::unreachable();
 	};
-
 	auto out_map = [this](auto out) {
 		return audio::make_patch_point(env_id_);
 	};
-
 	return audio::map_module_port(port, in_map, out_map);
 }
 

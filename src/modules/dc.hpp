@@ -1,7 +1,6 @@
 #ifndef SANDBOX_DC_GENERATOR_HPP_
 #define SANDBOX_DC_GENERATOR_HPP_
 
-#include "audio/audio_effect_vca.hpp"
 #include "engine/module_lib.hpp"
 
 namespace sndbx {
@@ -9,7 +8,7 @@ class DCGenerator;
 
 template <>
 inline constexpr auto module_info<DCGenerator> =
-    ModuleDisplayInfo{"dc generator", "outputs a constant voltage.",
+    ModuleDisplayInfo{"dc generator", "output a constant voltage.",
                       {"amplitude"},  {},
                       {"out"},        0xFF1A35};
 

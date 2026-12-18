@@ -5,7 +5,9 @@
 #include <nst/strong_alias.hpp>
 #include <nst/type_list.hpp>
 
+#include "modules/amplifier.hpp"
 #include "modules/audio_out.hpp"
+#include "modules/bitcrusher.hpp"
 #include "modules/combine.hpp"
 #include "modules/dc.hpp"
 #include "modules/envelope.hpp"
@@ -25,13 +27,14 @@ namespace sndbx {
 using ModuleTypes =
     nst::type_list<AudioOut, Oscillator, VCF, Envelope, VCA, Mixer, Mult,
                    Reverb, Sequencer, SequencerStep, Oscilloscope, Keyboard,
-                   KeyboardKey, DigitalCombine, DCGenerator>;
+                   KeyboardKey, DigitalCombine, DCGenerator, Amplifier,
+                   Bitcrusher>;
 
 // Module types that can be created by the user
 using ModuleBankTypes =
     nst::type_list<AudioOut, Oscillator, VCF, Envelope, VCA, Mixer, Mult,
-                   Reverb, Sequencer, Keyboard, DigitalCombine, DCGenerator,
-                   Oscilloscope>;
+                   Reverb, Bitcrusher, DigitalCombine, Sequencer, Keyboard,
+                   DCGenerator, Amplifier, Oscilloscope>;
 
 namespace limits {
 // Max instances per module, default 16

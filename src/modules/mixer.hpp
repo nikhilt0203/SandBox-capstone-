@@ -9,7 +9,7 @@ class Mixer;
 template <>
 inline constexpr auto module_info<Mixer> =
     ModuleDisplayInfo{"mixer",
-                      "4 channel mixer",
+                      "mix up to 4 inputs.",
                       {"gain 1", "gain 2", "gain 3", "gain 4"},
                       {"1", "2", "3", "4"},
                       {"out"},

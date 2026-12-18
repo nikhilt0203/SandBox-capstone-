@@ -18,7 +18,8 @@ Creating a module that can be used with the audio system:
     // class cont. below
 ```
 
-2. Override link() to connect to the audio graph. In this example, the module internally holds two audio nodes (synth_ and amp_ above) that are connected together. This function should return true if all operations were successful. Add the nodes
+2. Override link() to connect to the audio graph. In this example, the module internally holds two audio nodes (synth_ and amp_ above) 
+that are connected together. This function should return true if all operations were successful. Add the nodes
 using the helper register_nodes() which removes all nodes if any one node fails. The operations can be chained with &&, this gives us the 
 properties we want.
 
@@ -79,8 +80,6 @@ properties we want.
 ```
 
 4. Controls
-    Two simple constructs that work together:
-
     ModuleParameter - simple arithmetic type with a min and max value. Either clamps to [min, max] or wraps around
                       depending on the policy given as a template parameter.
     ModuleControl - holds a curve function that determines how the parameter changes, and a pointer to a member function
@@ -91,11 +90,14 @@ properties we want.
 
 ```cpp
     // define the parameter's (min, max, initial) values
-    ModuleParameter<float> frequency{0.0, 1000.0, 440.0};
+    ModuleParameter<float> frequency_{0.0, 1000.0, 440.0};
+    ModuleParameter<int, WrapAtBounds> waveform_type_{0, 4, 0};
 
     // define the control, which can be a compile-time constant
     constexpr static auto 
         frequency_ctrl = ModuleControl{curves::exp<float>, &MyModule::update_frequency};
+    constexpr static auto 
+        waveform_ctrl = ModuleControl{curves::linear<int>, &MyModule::update_waveform};
 ```
 
     
@@ -103,17 +105,18 @@ properties we want.
 ```cpp
     float MyModule::change_control(ControlChange c) {
         assert(c.index < num_controls());
-
         switch (c.index) {
         case 0:
-            return frequency_control_.change(*this, frequency_, c.amt);
-            // ... more cases
+            return frequency_ctrl.change(*this, frequency_, c.amt);
+        case 1:
+            return waveform_ctrl.change(*this, waveform_type_, c.amt);
         }
-        return 0;
+        nst::unreachable(); // should never reach here
     }
 
 ```
 
-    When 'frequency_control_.change()' is called, the function 'curve' is called with (frequency_, c.amt) to get the new value. If the value has changed, then the member function to handle the new parameter value is called on the module (passed in as *this).
+    When 'frequency_control_.change()' is called, the function 'curve' is called with (frequency_, c.amt) to get the new value. 
+    If the value has changed, then the member function to handle the new parameter value is called on the module (passed in as *this).
 
 

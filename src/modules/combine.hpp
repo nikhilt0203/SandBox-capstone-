@@ -8,7 +8,7 @@ class DigitalCombine;
 
 template <>
 inline constexpr auto module_info<DigitalCombine> =
-    ModuleDisplayInfo{"combine", "combine 2 signals with digital logic",
+    ModuleDisplayInfo{"combine", "combine signals w/ digital logic.",
                       {"mode"},  {"A", "B"},
                       {"out"},   0x88FF09};
 

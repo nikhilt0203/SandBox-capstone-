@@ -10,7 +10,7 @@ class Mult;
 template <>
 inline constexpr auto module_info<Mult> =
     ModuleDisplayInfo{"mult",
-                      "copies the input signal.",
+                      "copy the input signal.",
                       {},
                       {"in"},
                       {"1", "2", "3", "4", "5", "6", "7", "8"},
